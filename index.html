@@ -609,9 +609,9 @@
   }
 
   function dashboard(){
-    var base = theme(), t = base, n = now(), ts, c = D.conf, sun = soleil(new Date(), c.lat, c.lon), PO = st.portrait;
+    var base = theme(), t = base, n = now(), ts, c = D.conf, sun = soleil(new Date(), c.lat, c.lon), PO = st.portrait, TEL = PO && st.telephone;
     // Tailles des tuiles : paysage (tablette) ou portrait (téléphone, 9:16, on fait défiler)
-    var S = PO ? {meteo:'flex:none;min-height:226px', maree:'flex:none;min-height:108px', agenda:'flex:none;height:380px', recette:'flex:none;min-height:206px', courses:'flex:none;min-height:124px', taches:'flex:none;height:360px'}
+    var S = PO ? {meteo:'flex:none;min-height:226px', maree:'flex:none;min-height:108px', agenda:'flex:none;padding-bottom:14px', recette:'flex:none;min-height:206px', courses:'flex:none;min-height:124px', taches:'flex:none;padding-bottom:14px'}
                : {meteo:'flex:1 1 0;min-height:250px', maree:'flex:0 0 120px', agenda:'flex:1 1 0;min-height:0', recette:'flex:0 0 218px', courses:'flex:0 0 138px', taches:'flex:1 1 0;min-height:0'};
     var X = {};
 
@@ -668,8 +668,8 @@
     var sem = semaine(), last = '';
     var g = '<section class="tile" style="'+S.agenda+';padding:22px 20px 0 24px;'+ts+'">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;padding-right:4px"><div class="lbl" style="color:'+t.red+'">'+svg(P.cal,18)+'Agenda</div>'
-      + '<button type="button" class="rb" data-sheet="agenda" aria-label="Ajouter ou gérer les rendez-vous" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button></div>'
-      + '<div class="scrollT" style="flex:1 1 0;min-height:0;margin-top:6px">';
+      + (n8nOn() ? '' : '<button type="button" class="rb" data-sheet="agenda" aria-label="Ajouter ou gérer les rendez-vous" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button>') + '</div>'
+      + (PO ? '<div style="margin-top:6px">' : '<div class="scrollT" style="flex:1 1 0;min-height:0;margin-top:6px">');
     if (!sem.length) g += '<div style="margin-top:30px;font-size:18px;color:'+t.sub+'">Rien de prévu cette semaine.</div>';
     sem.forEach(function(e){
       if (e.d!==last){ g += '<div style="font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:'+(e.d===iso(new Date())?t.red:t.sub)+';margin:16px 0 4px">'+libJour(e.d)+'</div>'; last = e.d; }
@@ -703,15 +703,31 @@
     X.taches = '<section class="tile" style="'+S.taches+';padding:18px 20px 0 24px;'+ts+'">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;padding-right:4px"><div class="lbl" style="color:'+t.sub+'">'+svg(P.list,18)+'Tâches · '+att+'</div>'
       + '<button type="button" class="rb" data-sheet="taches" aria-label="Ajouter ou gérer les tâches" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button></div>'
-      + '<div class="scrollT" style="flex:1 1 0;min-height:0;margin-top:4px">'
+      + (PO ? '<div style="margin-top:4px">' : '<div class="scrollT" style="flex:1 1 0;min-height:0;margin-top:4px">')
       + tachesTriees().map(function(x){ return tacheRow(x, t, 17, prioCol(x.p,t)); }).join('')
       + '</div></section>';
 
 
+    // Courses en liste directe (téléphone)
+    t = tk('courses'); ts = tileStyle(t);
+    X.coursesListe = '<section class="tile" style="flex:none;padding:18px 20px 14px 24px;'+ts+'">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;padding-right:4px"><div class="lbl" style="color:'+t.sub+'">'+svg(P.panier,18)+'Courses · '+restC.length+'</div>'
+      + '<button type="button" class="rb" data-sheet="courses" aria-label="Ajouter des courses" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button></div>'
+      + '<div style="margin-top:4px">'
+      + (D.courses.length ? D.courses.map(function(x,i){
+          return '<button type="button" data-course="'+i+'" aria-label="'+(x.fait?'Remettre dans la liste':'Cocher')+' : '+esc(x.t)+'" style="display:flex;align-items:center;gap:14px;width:100%;min-height:50px;padding:0;border:0;border-bottom:1px solid '+t.soft+';background:transparent;color:'+(x.fait?t.sub:t.fg)+';font:inherit;font-size:17px;font-weight:500;text-align:left;text-decoration:'+(x.fait?'line-through':'none')+';cursor:pointer;overflow-wrap:anywhere">'
+            + '<span style="width:24px;height:24px;flex-shrink:0;border-radius:12px;border:2px solid '+(x.fait?t.btn:t.sub)+';background:'+(x.fait?t.btn:'transparent')+';color:'+t.btnFg+';display:flex;align-items:center;justify-content:center">'+(x.fait?svg(P.ok,14,3):'')+'</span>'+esc(x.t)+'</button>';
+        }).join('') : '<div style="padding:10px 0;font-size:16px;color:'+t.sub+'">Liste vide</div>')
+      + '</div></section>';
+
     // ---------- Assemblage
     t = base;
     var h;
-    if (PO) h = '<div style="width:450px;min-height:'+Math.ceil(st.hPort||800)+'px;padding:18px 16px 30px;display:flex;flex-direction:column;gap:14px;background:'+t.wall+';color:'+t.fg+'">'
+    if (TEL) h = '<div style="width:450px;min-height:'+Math.ceil(st.hPort||800)+'px;padding:16px 16px 30px;display:flex;flex-direction:column;gap:14px;background:'+t.wall+';color:'+t.fg+'">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px"><div style="font-size:22px;font-weight:700;letter-spacing:-.3px">Famille</div>'
+      + '<button type="button" class="rb" data-sheet="reglages" aria-label="Réglages" style="width:48px;height:48px;border-radius:24px;background:'+t.chip+';color:'+t.fg+'">'+svg(P.gear,22)+'</button></div>'
+      + X.coursesListe + X.agenda + X.taches + X.infos + X.boutons;
+    else if (PO) h = '<div style="width:450px;min-height:'+Math.ceil(st.hPort||800)+'px;padding:18px 16px 30px;display:flex;flex-direction:column;gap:14px;background:'+t.wall+';color:'+t.fg+'">'
       + '<div style="display:flex;flex-direction:column;gap:6px;padding:0 4px">'+X.entete+'</div>'
       + X.meteo + X.maree + X.courses + X.recette + X.agenda + X.taches + X.infos + X.boutons;
     else h = '<div style="width:1280px;height:800px;padding:28px;display:grid;grid-template-columns:340px repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:18px;background:'+t.wall+';color:'+t.fg+'">'
@@ -926,6 +942,7 @@
   function fit(){
     var W = window.innerWidth, H = window.innerHeight, ss = screen.style, bs = document.body.style;
     st.portrait = H > W * 1.15 || Math.min(W, H) < 600;
+    st.telephone = Math.min(window.screen.width, window.screen.height) < 600;
     if (st.portrait) {
       // En portrait la colonne prend toute la largeur ; téléphone à l'horizontale : colonne centrée, taille normale
       var z = H > W ? W / 450 : Math.min(W / 450, 1.1);
@@ -967,9 +984,12 @@
         try { window.open(D.conf.voixUrl || 'https://graphikup.github.io/VoiceApp/', '_blank', 'noopener'); } catch(err) {}
         sv = false; break;
       case 'kidslox':
-        // Sur la tablette, Fully Kiosk Browser permet d'ouvrir l'appli Kidslox
-        try { if (window.fully && fully.startApplication) { fully.startApplication('com.kidslox.app'); return; } } catch(err) {}
-        toast('Kidslox s’ouvrira depuis la tablette (Fully Kiosk)'); break;
+        sv = false;
+        // Tablette dans Fully Kiosk : lancement direct
+        try { if (window.fully && fully.startApplication) { fully.startApplication('com.kidslox.app'); break; } } catch(err) {}
+        // Android (Chrome, appli installée) : on demande à Android d'ouvrir Kidslox ; s'il ne peut pas, Google Play s'ouvre sur sa page, avec le bouton « Ouvrir »
+        if (/Android/i.test(navigator.userAgent)) { location.href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.kidslox.app;end'; break; }
+        toast('Kidslox s’ouvre depuis un appareil Android'); break;
       case 'fermer': st.sheet = null; st.reset = false; break;
       case 'oui': D.repas = D.repas.filter(function(r){ return r.d!==iso(new Date()); }); D.repas.push({n:d.plat, d:iso(new Date())}); break;
       case 'non': st.idx++; break;
