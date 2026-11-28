@@ -397,6 +397,7 @@
   P.sunrise = '<path d="M12 2v7M8 5l4-3 4 3M4.9 10.9l1.4 1.4M19.1 10.9l-1.4 1.4M2 18h2M20 18h2M22 22H2M16 18a4 4 0 0 0-8 0"/>';
   P.sunset = '<path d="M12 9V2M8 6l4 3 4-3M4.9 10.9l1.4 1.4M19.1 10.9l-1.4 1.4M2 18h2M20 18h2M22 22H2M16 18a4 4 0 0 0-8 0"/>';
   P.parler = '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5z"/><circle cx="8.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>';
+  P.partage = '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/>';
   P.note = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
   P.ouvrir = '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
   P.prec = '<path d="M6 5v14"/><path d="M19 5 9 12l10 7z"/>';
@@ -847,7 +848,13 @@
       + '<div style="height:8px"></div>' + inp('n8nCle', c.n8nCle||'', 'Code secret')
       + '<div style="font-size:14px;line-height:1.45;color:'+t.sub+';margin-top:8px">Météo Open-Meteo, marées d’Étel (WorldTides), agenda Google « RDV » et listes Todoist partagées. Sans connexion, le tableau affiche des exemples.</div>';
 
-    b += titreSec(t,'Sauvegarde')
+    b += titreSec(t,'Partager l’application')
+      + '<button type="button" data-act="partager" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border:0;border-radius:27px;background:'+t.btn+';color:'+t.btnFg+';font-size:17px;font-weight:600;cursor:pointer">'+svg(P.partage,20,2)+'Partager l’application</button>'
+      + '<div style="font-size:14px;line-height:1.45;color:'+t.sub+';margin-top:8px">'+(n8nOn() ? 'Le lien contient votre code secret : la personne retrouve directement l’agenda et les listes. À n’envoyer qu’à la famille.' : 'Sans connexion n8n, le lien ouvre le tableau en démonstration.')+'</div>'
+      + (st.lienPartage ? '<div style="margin-top:8px;padding:12px;border-radius:14px;background:'+t.soft+';font-size:14px;overflow-wrap:anywhere;user-select:all">'+esc(st.lienPartage)+'</div>' : '');
+
+    b += titreSec(t,'Transférer les réglages')
+      + '<div style="font-size:14px;line-height:1.45;color:'+t.sub+';margin-bottom:10px">Pour recopier sur un autre appareil ce qui reste propre à celui-ci : recettes, poubelles, thème et affichage. « Exporter » copie le tout, « Importer » le colle sur l’autre appareil. Les listes et l’agenda n’en ont pas besoin, ils sont déjà synchronisés.</div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:8px">'+btnDoux(t,'data-act="exporter"','Exporter')+btnDoux(t,'data-act="importer"','Importer')+btnDoux(t,'data-act="reset"', st.reset?'Confirmer : tout effacer':'Réinitialiser', t.red)+'</div>'
       + '<textarea data-zone="io" aria-label="Données de sauvegarde" placeholder="Collez ici une sauvegarde puis touchez Importer" style="margin-top:10px;width:100%;height:110px;border-radius:16px;border:0;padding:12px;background:'+t.soft+';color:'+t.fg+';font:13px ui-monospace,monospace">'+esc(st.exportTxt)+'</textarea>'
       + '<div style="height:20px"></div>';
@@ -988,6 +995,14 @@
       case 'tmrMoins': if (st.tmr.end) st.tmr.end = Math.max(Date.now()+1000, st.tmr.end - 60000); else { st.tmr.restant = Math.max(60, st.tmr.restant - 60); } break;
       case 'tmrReset': st.tmr.end = null; st.tmr.restant = st.tmr.total; st.tmr.fini = false; break;
       case 'tmrOk': st.tmr.fini = false; st.tmr.restant = st.tmr.total; break;
+      case 'partager':
+        var base = /github\.io$/.test(location.hostname) ? location.origin + location.pathname : 'https://graphikup.github.io/tableau-famille/';
+        var lien = base + (D.conf.n8nCle ? '?cle=' + encodeURIComponent(D.conf.n8nCle) + (D.conf.n8nUrl && D.conf.n8nUrl !== 'https://n8n.iakup.fr' ? '&n8n=' + encodeURIComponent(D.conf.n8nUrl) : '') : '');
+        var msg = 'Notre tableau de bord famille. Ouvre ce lien dans Chrome, puis menu ⋮ → « Installer l’application ».';
+        sv = false;
+        if (navigator.share) { navigator.share({title:'Tableau de bord famille', text:msg, url:lien}).catch(function(){}); break; }
+        try { navigator.clipboard.writeText(lien).then(function(){ toast('Lien copié'); render(true); }, function(){ st.lienPartage = lien; render(true); }); } catch(err) { st.lienPartage = lien; }
+        break;
       case 'exporter':
         st.exportTxt = JSON.stringify(D);
         try { navigator.clipboard.writeText(st.exportTxt).then(function(){ toast('Sauvegarde copiée'); render(); }, function(){}); } catch(err) {}
