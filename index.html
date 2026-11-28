@@ -297,6 +297,39 @@
   function sauver(){ try { localStorage.setItem(CLE, JSON.stringify(D)); return true; } catch(e) { return false; } }
 
   // Paysage par défaut, dessiné (pas d'image à télécharger)
+  var PHOTOS_LIBRES = [{k:'plage', nom:'Plage'}, {k:'montagne', nom:'Montagne'}, {k:'champ', nom:'Champ'}, {k:'prairie', nom:'Prairie'}];
+  var DEFAUT_VEILLE = ['dt', 'p-plage', 'p-montagne', 'p-champ', 'p-prairie'];
+  function hex(c){ c = c.replace('#',''); if (c.length===3) c = c.replace(/./g,'$&$&'); return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)]; }
+  function nuance(c, k){ var v = hex(c); return '#'+v.map(function(x){ x = Math.round(k<0 ? x*(1+k) : x+(255-x)*k); return ('0'+Math.max(0,Math.min(255,x)).toString(16)).slice(-2); }).join(''); }
+  function sceneTheme(){
+    var w = ((THEMES[D.conf.theme]||THEMES.givre).jour.wall||'').match(/#[0-9a-fA-F]{6}/g) || ['#F2CDB4','#A9C8EA','#B6D6CF','#CDD5DE'];
+    var a = w[0], b = w[1]||w[0], c = w[2]||w[0];
+    return {sky:nuance(b,.15), sun:nuance(a,.35), x:930, y:270, far:nuance(c,-.18), sea:nuance(b,-.35), glint:'#FFFFFF', dune:nuance(a,-.08), alt:'paysage aux couleurs du thème'};
+  }
+  function catalogueVeille(){
+    var L = [{k:'dt', type:'scene', s:sceneTheme(), nom:'Couleurs du thème'}];
+    scenes.forEach(function(sc, i){ L.push({k:'d'+i, type:'scene', s:sc, nom:'Dessin '+(i+1)}); });
+    PHOTOS_LIBRES.forEach(function(p){ L.push({k:'p-'+p.k, type:'img', src:'https://graphikup.github.io/tableau-famille/photos/'+p.k+'.jpg', nom:p.nom}); });
+    if (n8nOn()) ((st.veilleSrv||{}).photos||[]).forEach(function(id){ L.push({k:'u-'+id, type:'img', src:n8nAdr('tableau-photo', '&id='+id), nom:'Votre photo', id:id}); });
+    return L;
+  }
+  function actifsVeille(){
+    var a = (st.veilleSrv && st.veilleSrv.actifs) || D.conf.veilleActifs || null, L = catalogueVeille();
+    var choisis = L.filter(function(x){ return a ? a.indexOf(x.k) >= 0 : (DEFAUT_VEILLE.indexOf(x.k) >= 0 || x.id); });
+    return choisis.length ? choisis : [L[0]];
+  }
+  function choisirVeille(k){
+    var L = catalogueVeille(), a = actifsVeille().map(function(x){ return x.k; });
+    a = a.indexOf(k) >= 0 ? a.filter(function(x){ return x !== k; }) : a.concat([k]);
+    if (!a.length) a = [k];
+    a = L.map(function(x){ return x.k; }).filter(function(x){ return a.indexOf(x) >= 0; });
+    D.conf.veilleActifs = a; sauver();
+    st.veilleSrv = st.veilleSrv || {photos:[]}; st.veilleSrv.actifs = a;
+    if (n8nOn()) fetch(n8nAdr('tableau-veille', '&action=actifs&liste='+encodeURIComponent(a.join(',')))).catch(function(){});
+  }
+  function imageVeille(x, label){
+    return x.type === 'scene' ? scene(x.s, label) : '<img src="'+x.src+'" alt="'+label+' : '+esc(x.nom)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">';
+  }
   function scene(s, label){
     return '<svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" role="img" aria-label="'+label+' : '+s.alt+'"><rect width="1280" height="800" fill="'+s.sky+'"/><circle cx="'+s.x+'" cy="'+s.y+'" r="70" fill="'+s.sun+'"/><path d="M0 470 C 180 430, 320 455, 470 440 S 760 400, 900 430 S 1150 450, 1280 425 L 1280 520 L 0 520 Z" fill="'+s.far+'"/><rect y="505" width="1280" height="300" fill="'+s.sea+'"/><path d="M0 560 L 1280 548" stroke="'+s.glint+'" stroke-width="3" opacity=".5"/><path d="M0 690 C 220 640, 420 660, 620 700 S 980 760, 1280 680 L 1280 800 L 0 800 Z" fill="'+s.dune+'"/></svg>';
   }
@@ -307,7 +340,7 @@
   function relaisUrl(action, extra){ var c = D.conf; return c.relais + (c.relais.indexOf('?')<0?'?':'&') + 'action='+action+'&secret='+encodeURIComponent(c.secret)+(extra||''); }
   var envoi = null;
   function modifie(){
-    D.maj = Date.now(); sauver();
+    D.maj = Date.now(); sauver(); partagerSiChange();
     if (!D.conf.relais || !D.conf.partage) return;
     clearTimeout(envoi);
     envoi = setTimeout(function(){
@@ -357,6 +390,8 @@
         st.M = {coef: ph ? ph.coef : '—', points: mr.points}; st.mEtat = 'ok';
       } else if (st.mEtat !== 'ok') chargerMarees();
       st.ICS = (j.agenda||[]).map(function(e){ return {t:e.t, d:e.d, h:e.h, ext:true}; }); st.icsEtat = 'ok';
+      if (st.sheet !== 'recettes' && st.sheet !== 'reglages') recevoirPartage(j.partage);
+      st.veilleSrv = j.veille || {actifs:null, photos:[]};
       var lim = Date.now() - 4*3600e3;
       Object.keys(COCHES).forEach(function(id){ if (COCHES[id].quand < lim) delete COCHES[id]; });
       var garde = function(liste, srv){
@@ -369,6 +404,31 @@
       var saisie = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
       if (!saisie && st.sheet !== 'tache') render();
     }).catch(function(){ st.n8nEtat = 'erreur'; if (st.Wetat !== 'ok') chargerMeteo(); });
+  }
+  // Recettes, repas validés et poubelles : identiques sur tous les appareils (le plus récent gagne)
+  function partageLocal(){ return {recettes:D.recettes, repas:D.repas, poubelles:D.conf.poubelles}; }
+  var envoiPartage = null;
+  function partagerSiChange(){
+    if (!n8nOn()) return;
+    var sig = JSON.stringify(partageLocal());
+    if (sig === D.sigPartage) return;
+    clearTimeout(envoiPartage);
+    envoiPartage = setTimeout(function(){
+      var maj = Date.now(), sig2 = JSON.stringify(partageLocal());
+      // texte brut : requête « simple », sans pré-vérification CORS
+      fetch(n8nAdr('tableau-veille', '&action=partage'), {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({maj:maj, data:partageLocal()})})
+        .then(function(r){ if (!r.ok) throw new Error(r.status); D.majPartage = maj; D.sigPartage = sig2; sauver(); }).catch(function(){});
+    }, 1200);
+  }
+  function recevoirPartage(p){
+    if (!p) return;
+    var vide = !(p.recettes && p.recettes.length) && !(p.poubelles && p.poubelles.length);
+    if (vide) { D.sigPartage = ''; partagerSiChange(); return; }        // rien encore sur le serveur : cet appareil donne sa liste
+    if ((p.maj||0) <= (D.majPartage||0)) return;
+    if (p.recettes && p.recettes.length) D.recettes = p.recettes;
+    if (p.repas) D.repas = p.repas;
+    if (p.poubelles && p.poubelles.length) D.conf.poubelles = p.poubelles;
+    D.majPartage = p.maj; D.sigPartage = JSON.stringify(partageLocal());
   }
   function agirN8n(p){
     if (!n8nOn()) return;
@@ -389,7 +449,7 @@
 
   var st = { theme:D.conf.theme, nuit:false, view:'D', sheet:null, detail:0, idx:0, photo:0, mus:{i:0, lecture:false, piste:0}, pause:false, cmd:false,
              tmr:{total:600, restant:600, end:null, fini:false}, lastTouch:Date.now(), ignoreClick:0, reset:false, newPrio:2,
-             W:null, Wetat:'demo', ICS:[], icsEtat:'', syncEtat:'', M:null, mEtat:'demo', exportTxt:'' };
+             W:null, Wetat:'demo', veilleSrv:{actifs:null, photos:[]}, envoiPhotos:false, ICS:[], icsEtat:'', syncEtat:'', M:null, mEtat:'demo', exportTxt:'' };
   var screen = document.getElementById('screen');
   P.gear = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
   P.star = '<path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/>';
@@ -668,7 +728,7 @@
     var sem = semaine(), last = '';
     var g = '<section class="tile" style="'+S.agenda+';padding:22px 20px 0 24px;'+ts+'">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;padding-right:4px"><div class="lbl" style="color:'+t.red+'">'+svg(P.cal,18)+'Agenda</div>'
-      + (n8nOn() ? '' : '<button type="button" class="rb" data-sheet="agenda" aria-label="Ajouter ou gérer les rendez-vous" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button>') + '</div>'
+      + (n8nOn() ? '<button type="button" class="rb" data-act="googleAgenda" aria-label="Ajouter un rendez-vous dans Google Agenda" title="Ajouter dans Google Agenda" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button>' : '<button type="button" class="rb" data-sheet="agenda" aria-label="Ajouter ou gérer les rendez-vous" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button>') + '</div>'
       + (PO ? '<div style="margin-top:6px">' : '<div class="scrollT" style="flex:1 1 0;min-height:0;margin-top:6px">');
     if (!sem.length) g += '<div style="margin-top:30px;font-size:18px;color:'+t.sub+'">Rien de prévu cette semaine.</div>';
     sem.forEach(function(e){
@@ -730,7 +790,7 @@
     else if (PO) h = '<div style="width:450px;min-height:'+Math.ceil(st.hPort||800)+'px;padding:18px 16px 30px;display:flex;flex-direction:column;gap:14px;background:'+t.wall+';color:'+t.fg+'">'
       + '<div style="display:flex;flex-direction:column;gap:6px;padding:0 4px">'+X.entete+'</div>'
       + X.meteo + X.maree + X.courses + X.recette + X.agenda + X.taches + X.infos + X.boutons;
-    else h = '<div style="width:1280px;height:800px;padding:28px;display:grid;grid-template-columns:340px repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:18px;background:'+t.wall+';color:'+t.fg+'">'
+    else h = '<div style="width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px;padding:28px;display:grid;grid-template-columns:340px repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:18px;background:'+t.wall+';color:'+t.fg+'">'
       + '<div style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px">'
       + '<div style="display:flex;flex-direction:column;gap:6px;padding:4px 6px 0">'+X.entete+'</div>'+X.meteo
       + '<div style="padding:0 6px">'+X.infos+'</div>'+X.boutons+'</div>'
@@ -836,7 +896,28 @@
     if (c.nuitMode==='manuel') b += '<div style="display:flex;gap:8px;padding:10px 0;border-bottom:1px solid '+t.soft+'">'+btnDoux(t,'data-act="jour"'+(c.nuitManuel?'':' aria-pressed="true"'),'Jour')+btnDoux(t,'data-act="nuitOn"'+(c.nuitManuel?' aria-pressed="true"':''),'Nuit')+'</div>';
     b += caseC(t,'anim',c.anim,'Animations (pluie, vagues…)') + caseC(t,'veilleuse',c.veilleuse,'Veilleuse la nuit (heure seule, très sombre)')
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;border-bottom:1px solid '+t.soft+';font-size:17px">Écran de veille après'+selectS(t,'data-conf="veilleMin"',[[0,'Jamais'],[2,'2 min sans toucher'],[5,'5 min'],[10,'10 min'],[30,'30 min']],c.veilleMin)+'</div>'
-      + '<div style="display:flex;gap:8px;margin-top:12px">'+btnDoux(t,'data-act="veille"','Écran de veille')+btnDoux(t,'data-act="fs"','Plein écran')+'</div>';
+      + '<div style="display:flex;gap:8px;margin-top:12px">'+btnDoux(t,'data-act="veille"','Voir l’écran de veille')+btnDoux(t,'data-act="fs"','Plein écran')+'</div>';
+
+    var actifs = actifsVeille().map(function(x){ return x.k; });
+    b += titreSec(t,'Images de l’écran de veille')
+      + '<div style="font-size:14px;line-height:1.45;color:'+t.sub+';margin-bottom:10px">Touchez une image pour l’ajouter ou la retirer du diaporama.'+(n8nOn() ? ' Vos photos et vos choix sont les mêmes sur tous les appareils.' : '')+'</div>'
+      + '<div style="display:grid;grid-template-columns:repeat('+(st.portrait?2:3)+',minmax(0,1fr));gap:10px">'
+      + catalogueVeille().map(function(x){
+          var on = actifs.indexOf(x.k) >= 0;
+          return '<div style="position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:'+t.soft+';box-shadow:'+(on?'0 0 0 3px '+t.btn:'none')+'">'+imageVeille(x, 'Aperçu')
+            + '<button type="button" data-veille="'+x.k+'" aria-pressed="'+on+'" aria-label="'+(on?'Retirer':'Ajouter')+' : '+esc(x.nom)+'" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:'+(on?'transparent':'rgba(255,255,255,.35)')+';cursor:pointer"></button>'
+            + '<span style="position:absolute;left:8px;bottom:6px;font-size:12px;font-weight:600;color:#FFFFFF;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none">'+esc(x.nom)+'</span>'
+            + (on ? '<span style="position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:12px;background:'+t.btn+';color:'+t.btnFg+';display:flex;align-items:center;justify-content:center;pointer-events:none">'+svg(P.ok,14,3)+'</span>' : '')
+            + (x.id ? '<button type="button" class="rb" data-supprveille="'+x.id+'" aria-label="Supprimer cette photo" style="position:absolute;left:6px;top:6px;width:30px;height:30px;border-radius:15px;background:rgba(0,0,0,.55);color:#FFFFFF">'+svg(P.x,14,2.6)+'</button>' : '')
+            + '</div>';
+        }).join('')
+      + (n8nOn() ? '<label style="aspect-ratio:16/10;border-radius:14px;border:2px dashed '+t.sub+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:'+t.sub+';font-size:14px;font-weight:600;cursor:pointer">'+(st.envoiPhotos ? 'Envoi…' : svg(P.plus,24,2.2)+'Ajouter des photos')+'<input type="file" accept="image/*" multiple data-photosveille="1" style="display:none"></label>' : '')
+      + '</div>'
+      + (n8nOn() ? '' : '<div style="font-size:14px;color:'+t.sub+';margin-top:8px">Pour ajouter vos photos, connectez d’abord n8n (rubrique Connexion).</div>');
+
+    b += titreSec(t,'Repas du soir')
+      + '<div style="font-size:14px;line-height:1.45;color:'+t.sub+';margin-bottom:10px">La liste des plats proposés chaque soir. Ajoutez vos recettes, retirez celles qui ne vous plaisent pas.'+(n8nOn() ? ' Elle est la même sur tous les appareils.' : '')+'</div>'
+      + btnPlein(t,'type="button" data-sheet="recettes"','Gérer les recettes ('+D.recettes.length+')');
 
     b += titreSec(t,'Lieu') + '<div style="display:flex;gap:8px">'
       + '<input class="champ" data-conf="ville" value="'+esc(c.ville)+'" aria-label="Ville" style="background:'+t.soft+';color:'+t.fg+'">'
@@ -879,14 +960,14 @@
 
   // ---- Veille photos et veilleuse de nuit
   function veille(){
-    var n = now(), nb = scenes.length, i = st.photo % nb, img, bas = st.portrait && innerHeight < 520;
-    img = scene(scenes[i], 'Paysage');
-    var h = '<div style="'+(st.portrait?'position:fixed;inset:0':'width:1280px;height:800px;position:relative')+';overflow:hidden;color:#FFFFFF;background:#000">'+img
+    var n = now(), liste = actifsVeille(), nb = liste.length, i = st.photo % nb, img, bas = st.portrait && innerHeight < 520;
+    img = imageVeille(liste[i], 'Écran de veille');
+    var h = '<div style="'+(st.portrait?'position:fixed;inset:0':'width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px;position:relative')+';overflow:hidden;color:#FFFFFF;background:#000">'+img
       + '<div aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:'+(st.portrait?'46%':'55%')+';background:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,0))"></div>'
       + '<button type="button" data-act="cmd" aria-label="Afficher ou masquer les commandes" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer"></button>'
       + '<div style="position:absolute;left:0;right:0;top:'+(bas?24:56)+'px;text-align:center;pointer-events:none;text-shadow:0 1px 14px rgba(0,0,0,.3)"><div style="font-size:24px;font-weight:600">'+cap(n.j)+'</div><div style="display:flex;justify-content:center;margin-top:18px">'+horloge(n.h, bas?100:(st.portrait?140:230), 'nuit', true)+'</div></div>'
       + '<div style="position:absolute;left:0;right:0;bottom:'+(bas?14:40)+'px;display:flex;justify-content:center;gap:10px;pointer-events:none">'
-      + Array.from({length:nb}).map(function(_,k){ return '<span style="width:'+(k===i?28:8)+'px;height:8px;border-radius:4px;background:#FFFFFF;opacity:'+(k===i?1:.55)+'"></span>'; }).join('')+'</div>';
+      + (nb > 12 ? [] : Array.from({length:nb})).map(function(_,k){ return '<span style="width:'+(k===i?28:8)+'px;height:8px;border-radius:4px;background:#FFFFFF;opacity:'+(k===i?1:.55)+'"></span>'; }).join('')+'</div>';
     if (st.cmd) {
       var big = 'pointer-events:auto;width:'+(st.portrait?96:128)+'px;height:'+(st.portrait?96:128)+'px;flex-direction:column;gap:10px;border-radius:64px;font-size:15px;font-weight:600;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)';
       h += '<div style="position:absolute;inset:0;display:flex;align-items:'+(st.portrait?'flex-end':'center')+';justify-content:center;gap:44px;padding:'+(st.portrait?(bas?'0 0 40px':'0 0 70px'):'120px 0 0')+';background:rgba(0,0,0,.25);pointer-events:none">'
@@ -897,7 +978,7 @@
   }
   function veilleuse(){
     var n = now();
-    return '<div style="'+(st.portrait?'position:fixed;inset:0':'width:1280px;height:800px')+';background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;opacity:.38">'
+    return '<div style="'+(st.portrait?'position:fixed;inset:0':'width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px')+';background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;opacity:.38">'
       + '<div style="font-size:22px;font-weight:600;color:#BFBFBF">'+cap(n.j)+'</div>'+horloge(n.h, st.portrait?140:230, 'nuit')+'</div>';
   }
 
@@ -949,9 +1030,12 @@
       ss.transform = 'none'; ss.left = '0'; ss.top = '0'; ss.position = 'relative'; ss.width = '450px'; ss.height = 'auto'; ss.overflow = 'visible'; ss.zoom = z; ss.margin = '0 auto';
       st.hPort = H / z; bs.overflowY = 'auto'; bs.overflowX = 'hidden';
     } else {
+      // Paysage : l'écran garde au moins 1280 × 800 « points » et s'étire pour remplir toute la fenêtre, sans bandes
       var sc = Math.min(W/1280, H/800);
+      st.cw = Math.round(W/sc); st.ch = Math.round(H/sc);
       ss.zoom = ''; ss.position = ''; ss.width = ''; ss.height = ''; ss.overflow = ''; ss.margin = ''; bs.overflowY = ''; bs.overflowX = '';
-      ss.transform = 'scale('+sc+')'; ss.left = ((W - 1280*sc)/2)+'px'; ss.top = ((H - 800*sc)/2)+'px';
+      ss.width = st.cw+'px'; ss.height = st.ch+'px';
+      ss.transform = 'scale('+sc+')'; ss.left = '0px'; ss.top = '0px';
     }
   }
   function rendre(force){ render(force); }
@@ -975,6 +1059,13 @@
     else if (d.setprio) { var tp = D.taches[st.detail]; tp.p = +d.setprio; if (n8nOn() && tp.id) agirN8n({action:'priorite', id:tp.id, p:tp.p}); }
     else if (d.settheme) D.conf.theme = d.settheme;
     else if (d.supprevt !== undefined) D.events.splice(+d.supprevt, 1);
+    else if (d.veille) { choisirVeille(d.veille); sv = false; }
+    else if (d.supprveille) {
+      var idv = d.supprveille; sv = false;
+      st.veilleSrv.photos = (st.veilleSrv.photos||[]).filter(function(x){ return x !== idv; });
+      if (st.veilleSrv.actifs) st.veilleSrv.actifs = st.veilleSrv.actifs.filter(function(x){ return x !== 'u-'+idv; });
+      fetch(n8nAdr('tableau-veille', '&action=supprimer&id='+encodeURIComponent(idv))).catch(function(){});
+    }
     else if (d.supprrecette !== undefined) D.recettes.splice(+d.supprrecette, 1);
     else if (d.supprbin !== undefined) D.conf.poubelles.splice(+d.supprbin, 1);
     else if (d.tmrset) { st.tmr.end = null; st.tmr.fini = false; st.tmr.total = st.tmr.restant = (+d.tmrset)*60; }
@@ -983,13 +1074,16 @@
         // Picto Voix (web app) : sur Android, le lien s'ouvre dans l'appli installée
         try { window.open(D.conf.voixUrl || 'https://graphikup.github.io/VoiceApp/', '_blank', 'noopener'); } catch(err) {}
         sv = false; break;
+      case 'googleAgenda':
+        sv = false;
+        try { window.open('https://calendar.google.com/calendar/render?action=TEMPLATE', '_blank', 'noopener'); } catch(err) {}
+        break;
       case 'kidslox':
         sv = false;
-        // Tablette dans Fully Kiosk : lancement direct
         try { if (window.fully && fully.startApplication) { fully.startApplication('com.kidslox.app'); break; } } catch(err) {}
-        // Android (Chrome, appli installée) : on demande à Android d'ouvrir Kidslox ; s'il ne peut pas, Google Play s'ouvre sur sa page, avec le bouton « Ouvrir »
-        if (/Android/i.test(navigator.userAgent)) { location.href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.kidslox.app;end'; break; }
-        toast('Kidslox s’ouvre depuis un appareil Android'); break;
+        // L'appli Kidslox ne s'ouvre pas depuis un lien : on ouvre sa version web, où l'on retrouve le blocage du téléphone de l'enfant
+        try { window.open('https://app.kidslox.com/', '_blank', 'noopener'); } catch(err) {}
+        break;
       case 'fermer': st.sheet = null; st.reset = false; break;
       case 'oui': D.repas = D.repas.filter(function(r){ return r.d!==iso(new Date()); }); D.repas.push({n:d.plat, d:iso(new Date())}); break;
       case 'non': st.idx++; break;
@@ -1056,8 +1150,42 @@
     } else if (d.nonrepet) {
       D.conf.nonRepet = +el.value; sauver(); render();
     } else if (d.bin !== undefined) {
-      var p = D.conf.poubelles[+d.bin]; p[d.champ] = d.champ==='nom' ? el.value : +el.value; sauver(); render();
+      var p = D.conf.poubelles[+d.bin]; p[d.champ] = d.champ==='nom' ? el.value : +el.value; sauver(); partagerSiChange(); render();
     }
+  });
+
+  document.addEventListener('change', function(e){
+    var el = e.target; if (!el.dataset || !el.dataset.photosveille || !n8nOn()) return;
+    var fichiers = Array.prototype.slice.call(el.files, 0, 10), nb = 0; el.value = '';
+    st.envoiPhotos = true; render(true);
+    var un = function(f){ return new Promise(function(ok){
+      var rd = new FileReader();
+      rd.onload = function(){
+        var im = new Image();
+        im.onload = function(){
+          var k = Math.min(1, 1600/Math.max(im.width, im.height)), cv = document.createElement('canvas');
+          cv.width = Math.round(im.width*k); cv.height = Math.round(im.height*k);
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          fetch(n8nAdr('tableau-photo-ajout'), {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({data:cv.toDataURL('image/jpeg', 0.78)})})
+            .then(function(r){ return r.json(); }).then(function(j){
+              if (!j.id) throw new Error('refus');
+              nb++; st.veilleSrv = st.veilleSrv || {actifs:null, photos:[]};
+              st.veilleSrv.photos = (st.veilleSrv.photos||[]).concat([j.id]);
+              if (st.veilleSrv.actifs) st.veilleSrv.actifs = st.veilleSrv.actifs.concat(['u-'+j.id]);
+            }).catch(function(){}).then(ok);
+        };
+        im.onerror = function(){ ok(); };
+        im.src = rd.result;
+      };
+      rd.onerror = function(){ ok(); };
+      rd.readAsDataURL(f);
+    }); };
+    fichiers.reduce(function(p, f){ return p.then(function(){ return un(f); }); }, Promise.resolve()).then(function(){
+      st.envoiPhotos = false;
+      if (st.veilleSrv && st.veilleSrv.actifs) fetch(n8nAdr('tableau-veille', '&action=actifs&liste='+encodeURIComponent(st.veilleSrv.actifs.join(',')))).catch(function(){});
+      toast(nb ? nb+' photo'+(nb>1?'s':'')+' ajoutée'+(nb>1?'s':'') : 'Photo non envoyée (20 au maximum)');
+      render(true);
+    });
   });
 
   document.addEventListener('submit', function(e){
@@ -1098,7 +1226,7 @@
 
   window.addEventListener('resize', function(){
     if (saisieEnCours()) { st.fitAttente = true; return; }   // clavier ouvert : on attend la fin de la saisie
-    var avant = st.portrait; fit(); if (avant !== st.portrait || st.portrait) render();
+    var avant = st.portrait, cw = st.cw, ch = st.ch; fit(); if (avant !== st.portrait || st.portrait || cw !== st.cw || ch !== st.ch) render();
   });
   chargerTout(); fit(); render();
 })();
