@@ -276,7 +276,7 @@
     return {
       v:2,
       conf:{ voixUrl:'https://graphikup.github.io/VoiceApp/', ville:'Plouhinec', lat:47.698, lon:-3.251, theme:'givre', nuitMode:'soleil', nuitDe:'21:00', nuitA:'07:00', nuitManuel:false,
-             anim:true, veilleuse:true, veilleMin:5, nonRepet:4,
+             anim:true, veilleuse:true, veilleMin:5, veilleDuree:5, nonRepet:4,
              meteo:'open-meteo', marees:'open-meteo', portLat:47.700, portLon:-3.360, relais:'', secret:'', agendaGoogle:true, partage:true, n8nUrl:'https://n8n.iakup.fr', n8nCle:'',
              poubelles:[{nom:'Bac jaune', jour:1, freq:0}, {nom:'Ordures ménagères', jour:4, freq:0}] },
       events:[{t:'Marché',d:jPlus(1),h:'10:30'},{t:'Sport',d:jPlus(2),h:'17:30'},{t:'Rendez-vous client',d:jPlus(3),h:'09:00'},
@@ -895,6 +895,7 @@
     if (c.nuitMode==='horaires') b += '<div style="display:flex;align-items:center;gap:10px;min-height:60px;border-bottom:1px solid '+t.soft+';font-size:17px">De <input type="time" data-conf="nuitDe" value="'+c.nuitDe+'" class="champ" style="flex:none;width:130px;background:'+t.soft+';color:'+t.fg+'"> à <input type="time" data-conf="nuitA" value="'+c.nuitA+'" class="champ" style="flex:none;width:130px;background:'+t.soft+';color:'+t.fg+'"></div>';
     if (c.nuitMode==='manuel') b += '<div style="display:flex;gap:8px;padding:10px 0;border-bottom:1px solid '+t.soft+'">'+btnDoux(t,'data-act="jour"'+(c.nuitManuel?'':' aria-pressed="true"'),'Jour')+btnDoux(t,'data-act="nuitOn"'+(c.nuitManuel?' aria-pressed="true"':''),'Nuit')+'</div>';
     b += caseC(t,'anim',c.anim,'Animations (pluie, vagues…)') + caseC(t,'veilleuse',c.veilleuse,'Veilleuse la nuit (heure seule, très sombre)')
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;border-bottom:1px solid '+t.soft+';font-size:17px"">Changer d’image toutes les'+selectS(t,'data-conf="veilleDuree"',[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[60,'1 heure']],c.veilleDuree||5)+'</div>'
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;border-bottom:1px solid '+t.soft+';font-size:17px">Écran de veille après'+selectS(t,'data-conf="veilleMin"',[[0,'Jamais'],[2,'2 min sans toucher'],[5,'5 min'],[10,'10 min'],[30,'30 min']],c.veilleMin)+'</div>'
       + '<div style="display:flex;gap:8px;margin-top:12px">'+btnDoux(t,'data-act="veille"','Voir l’écran de veille')+btnDoux(t,'data-act="fs"','Plein écran')+'</div>';
 
@@ -962,6 +963,9 @@
   function veille(){
     var n = now(), liste = actifsVeille(), nb = liste.length, i = st.photo % nb, img, bas = st.portrait && innerHeight < 520;
     img = imageVeille(liste[i], 'Écran de veille');
+    // fondu enchaîné de 2 secondes entre deux images
+    if (st.photoPrec !== undefined && st.photoPrec !== st.photo && Date.now() - (st.photoDepuis||0) < 2200)
+      img = '<div style="position:absolute;inset:0">'+imageVeille(liste[st.photoPrec % nb], 'Image précédente')+'</div><div style="position:absolute;inset:0;animation:fondu 2s ease both">'+img+'</div>';
     var h = '<div style="'+(st.portrait?'position:fixed;inset:0':'width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px;position:relative')+';overflow:hidden;color:#FFFFFF;background:#000">'+img
       + '<div aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:'+(st.portrait?'46%':'55%')+';background:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,0))"></div>'
       + '<button type="button" data-act="cmd" aria-label="Afficher ou masquer les commandes" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer"></button>'
@@ -1095,7 +1099,7 @@
       case 'jour': D.conf.nuitManuel = false; break;
       case 'nuitOn': D.conf.nuitManuel = true; break;
       case 'fs': try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function(){}); } catch(err) {} return;
-      case 'veille': st.view = 'V'; st.sheet = null; st.cmd = false; break;
+      case 'veille': st.view = 'V'; st.photoDepuis = Date.now(); st.sheet = null; st.cmd = false; break;
       case 'cmd': st.cmd = !st.cmd; break;
       case 'pause': st.pause = !st.pause; break;
       case 'tableau': st.view = 'D'; st.cmd = false; st.lastTouch = Date.now(); break;
@@ -1140,7 +1144,7 @@
     var texte = el.tagName==='INPUT' && !/^(checkbox|radio)$/.test(el.type);
     var render = function(){ rendre(!texte); };
     if (d.conf) {
-      var v = el.type==='checkbox' ? el.checked : (el.type==='number' || d.conf==='veilleMin') ? parseFloat(el.value) : el.value;
+      var v = el.type==='checkbox' ? el.checked : (el.type==='number' || d.conf==='veilleMin' || d.conf==='veilleDuree') ? parseFloat(el.value) : el.value;
       D.conf[d.conf] = v; sauver();
       if (['meteo','lat','lon','relais','secret'].indexOf(d.conf)>=0) chargerMeteo();
       if (['marees','portLat','portLon'].indexOf(d.conf)>=0) chargerMarees();
@@ -1210,7 +1214,7 @@
     var idle = Date.now() - st.lastTouch, nuit = estNuit();
     if (st.view==='D' && !st.portrait && !st.sheet && !st.tmr.end && !st.tmr.fini) {
       if (nuit && D.conf.veilleuse && idle > 60000) st.view = 'N';
-      else if (!nuit && D.conf.veilleMin > 0 && idle > D.conf.veilleMin*60000) { st.view = 'V'; st.cmd = false; }
+      else if (!nuit && D.conf.veilleMin > 0 && idle > D.conf.veilleMin*60000) { st.view = 'V'; st.photoDepuis = Date.now(); st.cmd = false; }
     }
     if (st.view==='V' && nuit && D.conf.veilleuse) st.view = 'N';
     if (st.sheet) return;
@@ -1218,7 +1222,11 @@
   }, 10000);
   // Cadre photo du tableau : une nouvelle photo toutes les 20 secondes
   // Défilement des photos
-  setInterval(function(){ if (st.view==='V' && !st.pause) { st.photo++; render(); } }, 8000);
+  setInterval(function(){
+    if (st.view !== 'V' || st.pause) return;
+    if (!st.photoDepuis) st.photoDepuis = Date.now();
+    if (Date.now() - st.photoDepuis >= (D.conf.veilleDuree || 5) * 60000) { st.photoPrec = st.photo; st.photo++; st.photoDepuis = Date.now(); render(); }
+  }, 5000);
   // Données connectées : toutes les 30 minutes
   function chargerTout(){ if (n8nOn()) { lireN8n(); return; } chargerMeteo(); chargerMarees(); chargerAgenda(); tirer(); }
   setInterval(function(){ if (n8nOn()) lireN8n(); else tirer(); }, 60000);
