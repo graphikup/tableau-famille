@@ -971,6 +971,9 @@
     var h = '<div style="'+(st.portrait?'position:fixed;inset:0':'width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px;position:relative')+';overflow:hidden;color:#FFFFFF;background:#000">'+img
       + '<div aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:'+(st.portrait?'46%':'55%')+';background:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,0))"></div>'
       + '<button type="button" data-act="cmd" aria-label="Afficher ou masquer les commandes" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer"></button>'
+      // petit bouton discret : plein écran (ou sortie du plein écran)
+      + (document.documentElement.requestFullscreen ? '<button type="button" class="rb" data-act="fs" aria-label="'+(document.fullscreenElement?'Quitter le plein écran':'Plein écran')+'" title="'+(document.fullscreenElement?'Quitter le plein écran':'Plein écran')+'" style="position:absolute;z-index:3;right:'+(st.portrait?14:22)+'px;top:'+(st.portrait?14:22)+'px;width:44px;height:44px;border-radius:22px;background:rgba(0,0,0,.28);color:#FFFFFF;opacity:.6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)">'
+        + svg(document.fullscreenElement ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 20, 2.2)+'</button>' : '')
       + '<div style="position:absolute;left:0;right:0;top:'+(bas?24:56)+'px;text-align:center;pointer-events:none;text-shadow:0 1px 14px rgba(0,0,0,.3)"><div style="font-size:24px;font-weight:600">'+cap(n.j)+'</div><div style="display:flex;justify-content:center;margin-top:18px">'+horloge(n.h, bas?100:(st.portrait?140:230), 'nuit', true)+'</div></div>'
       + '<div style="position:absolute;left:0;right:0;bottom:'+(bas?14:40)+'px;display:flex;justify-content:center;gap:10px;pointer-events:none">'
       + (nb > 12 ? [] : Array.from({length:nb})).map(function(_,k){ return '<span style="width:'+(k===i?28:8)+'px;height:8px;border-radius:4px;background:#FFFFFF;opacity:'+(k===i?1:.55)+'"></span>'; }).join('')+'</div>';
@@ -1236,6 +1239,7 @@
   setInterval(function(){ if (n8nOn()) lireN8n(); else tirer(); }, 60000);
   setInterval(chargerTout, 30*60000);
 
+  document.addEventListener('fullscreenchange', function(){ setTimeout(function(){ render(true); }, 100); });
   window.addEventListener('resize', function(){
     if (saisieEnCours()) { st.fitAttente = true; return; }   // clavier ouvert : on attend la fin de la saisie
     var avant = st.portrait, cw = st.cw, ch = st.ch; fit(); if (avant !== st.portrait || st.portrait || cw !== st.cw || ch !== st.ch) render();
