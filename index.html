@@ -299,6 +299,7 @@
   // Paysage par défaut, dessiné (pas d'image à télécharger)
   var PHOTOS_LIBRES = [{k:'plage', nom:'Plage'}, {k:'montagne', nom:'Montagne'}, {k:'champ', nom:'Champ'}, {k:'prairie', nom:'Prairie'}];
   var DEFAUT_VEILLE = ['dt', 'p-plage', 'p-montagne', 'p-champ', 'p-prairie'];
+  var MAX_IMAGES = 10, MAX_PERSO = MAX_IMAGES - 1 - PHOTOS_LIBRES.length;   // 10 images au total : thème + 4 photos + 5 à vous
   function hex(c){ c = c.replace('#',''); if (c.length===3) c = c.replace(/./g,'$&$&'); return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)]; }
   function nuance(c, k){ var v = hex(c); return '#'+v.map(function(x){ x = Math.round(k<0 ? x*(1+k) : x+(255-x)*k); return ('0'+Math.max(0,Math.min(255,x)).toString(16)).slice(-2); }).join(''); }
   function sceneTheme(){
@@ -308,7 +309,6 @@
   }
   function catalogueVeille(){
     var L = [{k:'dt', type:'scene', s:sceneTheme(), nom:'Couleurs du thème'}];
-    scenes.forEach(function(sc, i){ L.push({k:'d'+i, type:'scene', s:sc, nom:'Dessin '+(i+1)}); });
     PHOTOS_LIBRES.forEach(function(p){ L.push({k:'p-'+p.k, type:'img', src:'https://graphikup.github.io/tableau-famille/photos/'+p.k+'.jpg', nom:p.nom}); });
     if (n8nOn()) ((st.veilleSrv||{}).photos||[]).forEach(function(id){ L.push({k:'u-'+id, type:'img', src:n8nAdr('tableau-photo', '&id='+id), nom:'Votre photo', id:id}); });
     return L;
@@ -901,7 +901,7 @@
 
     var actifs = actifsVeille().map(function(x){ return x.k; });
     b += titreSec(t,'Images de l’écran de veille')
-      + '<div style="font-size:14px;line-height:1.45;color:'+t.sub+';margin-bottom:10px">Touchez une image pour l’ajouter ou la retirer du diaporama.'+(n8nOn() ? ' Vos photos et vos choix sont les mêmes sur tous les appareils.' : '')+'</div>'
+      + '<div style="font-size:14px;line-height:1.45;color:'+t.sub+';margin-bottom:10px">Touchez une image pour l’ajouter ou la retirer du diaporama. 10 images au maximum, dont '+MAX_PERSO+' à vous.'+(n8nOn() ? ' Vos photos et vos choix sont les mêmes sur tous les appareils.' : '')+'</div>'
       + '<div style="display:grid;grid-template-columns:repeat('+(st.portrait?2:3)+',minmax(0,1fr));gap:10px">'
       + catalogueVeille().map(function(x){
           var on = actifs.indexOf(x.k) >= 0;
@@ -912,7 +912,7 @@
             + (x.id ? '<button type="button" class="rb" data-supprveille="'+x.id+'" aria-label="Supprimer cette photo" style="position:absolute;left:6px;top:6px;width:30px;height:30px;border-radius:15px;background:rgba(0,0,0,.55);color:#FFFFFF">'+svg(P.x,14,2.6)+'</button>' : '')
             + '</div>';
         }).join('')
-      + (n8nOn() ? '<label style="aspect-ratio:16/10;border-radius:14px;border:2px dashed '+t.sub+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:'+t.sub+';font-size:14px;font-weight:600;cursor:pointer">'+(st.envoiPhotos ? 'Envoi…' : svg(P.plus,24,2.2)+'Ajouter des photos')+'<input type="file" accept="image/*" multiple data-photosveille="1" style="display:none"></label>' : '')
+      + (n8nOn() && ((st.veilleSrv||{}).photos||[]).length < MAX_PERSO ? '<label style="aspect-ratio:16/10;border-radius:14px;border:2px dashed '+t.sub+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:'+t.sub+';font-size:14px;font-weight:600;cursor:pointer">'+(st.envoiPhotos ? 'Envoi…' : svg(P.plus,24,2.2)+'Ajouter des photos')+'<input type="file" accept="image/*" multiple data-photosveille="1" style="display:none"></label>' : '')
       + '</div>'
       + (n8nOn() ? '' : '<div style="font-size:14px;color:'+t.sub+';margin-top:8px">Pour ajouter vos photos, connectez d’abord n8n (rubrique Connexion).</div>');
 
@@ -1160,7 +1160,9 @@
 
   document.addEventListener('change', function(e){
     var el = e.target; if (!el.dataset || !el.dataset.photosveille || !n8nOn()) return;
-    var fichiers = Array.prototype.slice.call(el.files, 0, 10), nb = 0; el.value = '';
+    var place = Math.max(0, MAX_PERSO - ((st.veilleSrv||{}).photos||[]).length);
+    var fichiers = Array.prototype.slice.call(el.files, 0, place), nb = 0; el.value = '';
+    if (el.files && el.files.length > place) toast('10 images au maximum : '+place+' photo'+(place>1?'s':'')+' ajoutée'+(place>1?'s':''));
     st.envoiPhotos = true; render(true);
     var un = function(f){ return new Promise(function(ok){
       var rd = new FileReader();
@@ -1187,7 +1189,7 @@
     fichiers.reduce(function(p, f){ return p.then(function(){ return un(f); }); }, Promise.resolve()).then(function(){
       st.envoiPhotos = false;
       if (st.veilleSrv && st.veilleSrv.actifs) fetch(n8nAdr('tableau-veille', '&action=actifs&liste='+encodeURIComponent(st.veilleSrv.actifs.join(',')))).catch(function(){});
-      toast(nb ? nb+' photo'+(nb>1?'s':'')+' ajoutée'+(nb>1?'s':'') : 'Photo non envoyée (20 au maximum)');
+      toast(nb ? nb+' photo'+(nb>1?'s':'')+' ajoutée'+(nb>1?'s':'') : 'Photo non envoyée');
       render(true);
     });
   });
