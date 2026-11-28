@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2F6FDE">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Tableau de bord famille</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@500;600;700&family=Nunito:wght@900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:'Inter',-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body{background:#000;transition:background .4s}
+  .screen{position:absolute;width:1280px;height:800px;overflow:hidden;transform-origin:top left}
+  .s button{font-family:inherit}
+  .s h2,.s h3{margin:0}
+  .tile{position:relative;border-radius:34px;padding:26px 28px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+  .lbl{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .rb{display:flex;align-items:center;justify-content:center;border:0;cursor:pointer}
+  .num{font-family:'Inter Tight','Inter',sans-serif;font-feature-settings:"tnum" 1}
+  .horloge{font-family:'Nunito','Inter',sans-serif;font-weight:900;line-height:.82;white-space:nowrap;display:inline-flex;align-items:center;letter-spacing:0}
+  .horloge .d{display:inline-block;margin-right:-.13em}
+  .rond{font-family:'Nunito','Inter',sans-serif;font-weight:900;line-height:.85;white-space:nowrap;display:inline-flex;align-items:flex-start;isolation:isolate}
+  .rond .d{display:inline-block;margin-right:-.09em}
+  .rond .deg{font-size:.5em;margin-left:.12em;margin-top:.08em}
+  .horloge .d:last-child{margin-right:0}
+  .horloge .pts{position:relative;z-index:2;display:inline-flex;flex-direction:column;gap:.2em;width:.13em;margin:0 -.02em 0 -.08em}
+  .horloge .pts i{display:block;width:.13em;height:.13em;border-radius:50%}
+  .scrollT{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.5) transparent;-webkit-mask-image:linear-gradient(to bottom,#000 78%,transparent);mask-image:linear-gradient(to bottom,#000 78%,transparent);padding:0 6px 28px 0}
+  .scrollT::-webkit-scrollbar{width:5px}
+  .scrollT::-webkit-scrollbar-thumb{background:rgba(128,128,128,.5);border-radius:3px}
+  .scrollT::-webkit-scrollbar-track{background:transparent}
+  .champ{flex:1;min-width:0;height:52px;padding:0 18px;border-radius:26px;border:0;font:500 17px 'Inter',sans-serif;outline:none}
+  @keyframes vague{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .vague{animation:vague 9s linear infinite}
+  .tile > *{position:relative}
+  .tile > .fond{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  @keyframes pluie{from{transform:translateY(-40px) rotate(14deg)}to{transform:translateY(440px) rotate(14deg)}}
+  @keyframes derive{from{transform:translateX(-35%)}to{transform:translateX(35%)}}
+  @keyframes tourne{to{transform:rotate(360deg)}}
+  @keyframes alerte{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  @keyframes clignote{0%,100%{opacity:1}50%{opacity:.35}}
+  @keyframes scintille{0%,100%{opacity:.15}50%{opacity:.6}}  .fondu{animation:fondu 1s ease}
+  @keyframes fondu{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body>
+<div class="screen s" id="screen"></div>
+<script>
+(function(){
+  var THEMES = {
+    givre:{
+      jour:{ wall:'radial-gradient(60% 70% at 12% 10%, #F2CDB4 0%, rgba(242,205,180,0) 70%), radial-gradient(55% 65% at 92% 25%, #A9C8EA 0%, rgba(169,200,234,0) 70%), radial-gradient(70% 70% at 60% 100%, #B6D6CF 0%, rgba(182,214,207,0) 70%), #CDD5DE',
+        tile:'rgba(255,255,255,0.46)', border:'rgba(255,255,255,0.55)', fg:'#1D1D1F', sub:'rgba(29,29,31,0.62)', soft:'rgba(29,29,31,0.07)', chip:'rgba(255,255,255,0.55)', btn:'#1D1D1F', btnFg:'#FFFFFF', red:'#E5352B', water:'rgba(64,140,220,0.22)', water2:'rgba(64,140,220,0.14)', blur:true },
+      nuit:{ wall:'radial-gradient(60% 70% at 12% 10%, #3A2A55 0%, rgba(58,42,85,0) 70%), radial-gradient(55% 65% at 92% 25%, #1B3B63 0%, rgba(27,59,99,0) 70%), radial-gradient(70% 70% at 60% 100%, #143A3A 0%, rgba(20,58,58,0) 70%), #0A0C14',
+        tile:'rgba(28,28,34,0.50)', border:'rgba(255,255,255,0.08)', fg:'#FFFFFF', sub:'rgba(255,255,255,0.62)', soft:'rgba(255,255,255,0.09)', chip:'rgba(255,255,255,0.12)', btn:'#FFFFFF', btnFg:'#000000', red:'#FF6961', water:'rgba(100,190,255,0.20)', water2:'rgba(100,190,255,0.12)', blur:true }
+    },
+    lin:{
+      jour:{ wall:'radial-gradient(60% 70% at 10% 8%, #E8CDB0 0%, rgba(232,205,176,0) 70%), radial-gradient(55% 65% at 92% 22%, #CDD3B4 0%, rgba(205,211,180,0) 70%), radial-gradient(70% 70% at 55% 100%, #DDBFAE 0%, rgba(221,191,174,0) 70%), #E5DACB',
+        tile:'rgba(255,250,243,0.50)', border:'rgba(255,255,255,0.55)', fg:'#2B241C', sub:'rgba(43,36,28,0.62)', soft:'rgba(43,36,28,0.07)', chip:'rgba(255,250,243,0.6)', btn:'#2B241C', btnFg:'#FFFFFF', red:'#B4471C', water:'rgba(70,125,140,0.20)', water2:'rgba(70,125,140,0.13)', blur:true, lb:'#E5DACB' },
+      nuit:{ wall:'radial-gradient(60% 70% at 10% 8%, #3A2A1C 0%, rgba(58,42,28,0) 70%), radial-gradient(55% 65% at 92% 22%, #263222 0%, rgba(38,50,34,0) 70%), radial-gradient(70% 70% at 55% 100%, #33231F 0%, rgba(51,35,31,0) 70%), #13100D',
+        tile:'rgba(40,33,27,0.55)', border:'rgba(255,255,255,0.07)', fg:'#F4ECE0', sub:'rgba(244,236,224,0.62)', soft:'rgba(244,236,224,0.09)', chip:'rgba(244,236,224,0.10)', btn:'#F4ECE0', btnFg:'#13100D', red:'#F0916A', water:'rgba(120,175,185,0.20)', water2:'rgba(120,175,185,0.12)', blur:true, lb:'#13100D' }
+    },
+    apple:{"jour": {"wall": "linear-gradient(135deg,#86B6F2 0%,#B9A3F2 45%,#F6AEC0 100%)", "tile": "#FFFFFF", "border": "rgba(0,0,0,0)", "fg": "#000000", "sub": "rgba(60,60,67,0.62)", "soft": "rgba(60,60,67,0.08)", "chip": "rgba(255,255,255,0.62)", "btn": "#000000", "btnFg": "#FFFFFF", "red": "#FF3B30", "water": "rgba(48,176,199,0.20)", "water2": "rgba(48,176,199,0.12)", "blur": false, "lb": "#B9A3F2", "tiles": {"meteo": {"tile": "linear-gradient(180deg,#3D8FE8 0%,#1F62C2 100%)", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.8)", "soft": "rgba(255,255,255,0.18)"}, "recette": {"red": "#FF9500"}}}, "nuit": {"wall": "linear-gradient(135deg,#101C3F 0%,#2A1748 50%,#3E1731 100%)", "tile": "#1C1C1E", "border": "rgba(0,0,0,0)", "fg": "#FFFFFF", "sub": "rgba(235,235,245,0.6)", "soft": "rgba(235,235,245,0.09)", "chip": "rgba(255,255,255,0.12)", "btn": "#FFFFFF", "btnFg": "#000000", "red": "#FF453A", "water": "rgba(64,200,224,0.20)", "water2": "rgba(64,200,224,0.12)", "blur": false, "lb": "#1A1A40", "tiles": {"meteo": {"tile": "linear-gradient(180deg,#1D3F70 0%,#0E2244 100%)", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.75)", "soft": "rgba(255,255,255,0.14)"}}}},
+    google:{"jour": {"wall": "#E8EAED", "tile": "#FFFFFF", "border": "rgba(0,0,0,0)", "fg": "#202124", "sub": "#5F6368", "soft": "rgba(32,33,36,0.08)", "chip": "#FFFFFF", "btn": "#1A73E8", "btnFg": "#FFFFFF", "red": "#D93025", "water": "rgba(26,115,232,0.16)", "water2": "rgba(26,115,232,0.10)", "blur": false, "lb": "#E8EAED", "tiles": {"meteo": {"tile": "#1A73E8", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.78)", "soft": "rgba(255,255,255,0.16)", "btn": "#FFFFFF", "btnFg": "#1A73E8", "border": "rgba(0,0,0,0)", "blur": false, "red": "#FFFFFF", "water": "rgba(255,255,255,0.22)", "water2": "rgba(255,255,255,0.13)"}, "maree": {"tile": "#188038", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.78)", "soft": "rgba(255,255,255,0.16)", "btn": "#FFFFFF", "btnFg": "#188038", "border": "rgba(0,0,0,0)", "blur": false, "red": "#FFFFFF", "water": "rgba(255,255,255,0.22)", "water2": "rgba(255,255,255,0.13)"}, "courses": {"tile": "#FBBC04", "fg": "#202124", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#202124", "btnFg": "#FBBC04", "border": "rgba(0,0,0,0)", "blur": false, "red": "#202124", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "agenda": {"tile": "#D93025", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.78)", "soft": "rgba(255,255,255,0.16)", "btn": "#FFFFFF", "btnFg": "#D93025", "border": "rgba(0,0,0,0)", "blur": false, "red": "#FFFFFF", "water": "rgba(255,255,255,0.22)", "water2": "rgba(255,255,255,0.13)"}}}, "nuit": {"wall": "#131314", "tile": "#1E1F20", "border": "rgba(0,0,0,0)", "fg": "#E3E3E3", "sub": "#A8ABAF", "soft": "rgba(227,227,227,0.09)", "chip": "#1E1F20", "btn": "#A8C7FA", "btnFg": "#062E6F", "red": "#F2B8B5", "water": "rgba(168,199,250,0.18)", "water2": "rgba(168,199,250,0.10)", "blur": false, "lb": "#131314", "tiles": {"meteo": {"tile": "#0842A0", "fg": "#D3E3FD", "sub": "rgba(211,227,253,0.75)", "soft": "rgba(211,227,253,0.12)", "btn": "#D3E3FD", "btnFg": "#0842A0", "border": "rgba(0,0,0,0)", "blur": false, "red": "#D3E3FD", "water": "rgba(211,227,253,0.18)", "water2": "rgba(211,227,253,0.10)"}, "maree": {"tile": "#0F5223", "fg": "#C4EED0", "sub": "rgba(196,238,208,0.75)", "soft": "rgba(196,238,208,0.12)", "btn": "#C4EED0", "btnFg": "#0F5223", "border": "rgba(0,0,0,0)", "blur": false, "red": "#C4EED0", "water": "rgba(196,238,208,0.18)", "water2": "rgba(196,238,208,0.10)"}, "courses": {"tile": "#5C4300", "fg": "#FFDF99", "sub": "rgba(255,223,153,0.75)", "soft": "rgba(255,223,153,0.12)", "btn": "#FFDF99", "btnFg": "#5C4300", "border": "rgba(0,0,0,0)", "blur": false, "red": "#FFDF99"}, "agenda": {"tile": "#8C1D18", "fg": "#F9DEDC", "sub": "rgba(249,222,220,0.75)", "soft": "rgba(249,222,220,0.12)", "btn": "#F9DEDC", "btnFg": "#8C1D18", "border": "rgba(0,0,0,0)", "blur": false, "red": "#F9DEDC"}}}},
+    pop:{"jour": {"wall": "#F4EDE3", "tile": "#FFFFFF", "border": "rgba(0,0,0,0)", "fg": "#1F1B2E", "sub": "rgba(31,27,46,0.62)", "soft": "rgba(31,27,46,0.08)", "chip": "#FFFFFF", "btn": "#1F1B2E", "btnFg": "#FFFFFF", "red": "#E0482A", "water": "rgba(0,0,0,0.1)", "water2": "rgba(0,0,0,0.06)", "blur": false, "lb": "#F4EDE3", "tiles": {"meteo": {"tile": "#6C4CF5", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.78)", "soft": "rgba(255,255,255,0.16)", "btn": "#FFFFFF", "btnFg": "#6C4CF5", "border": "rgba(0,0,0,0)", "blur": false, "red": "#FFFFFF", "water": "rgba(255,255,255,0.22)", "water2": "rgba(255,255,255,0.13)"}, "maree": {"tile": "#33C7B6", "fg": "#062B27", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#062B27", "btnFg": "#33C7B6", "border": "rgba(0,0,0,0)", "blur": false, "red": "#062B27", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "courses": {"tile": "#FFC93C", "fg": "#2B2100", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#2B2100", "btnFg": "#FFC93C", "border": "rgba(0,0,0,0)", "blur": false, "red": "#2B2100", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "agenda": {"tile": "#FF7A59", "fg": "#2A0E08", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#2A0E08", "btnFg": "#FF7A59", "border": "rgba(0,0,0,0)", "blur": false, "red": "#2A0E08", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "recette": {"tile": "#FF8CC0", "fg": "#2E0A1B", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#2E0A1B", "btnFg": "#FF8CC0", "border": "rgba(0,0,0,0)", "blur": false, "red": "#2E0A1B", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "taches": {"tile": "#1F1B2E", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.7)", "soft": "rgba(255,255,255,0.12)", "btn": "#FFFFFF", "btnFg": "#1F1B2E", "border": "rgba(0,0,0,0)", "blur": false, "red": "#FF7A59"}}}, "nuit": {"wall": "#0E0C14", "tile": "#1F1B2E", "border": "rgba(0,0,0,0)", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.65)", "soft": "rgba(255,255,255,0.1)", "chip": "#1F1B2E", "btn": "#FFFFFF", "btnFg": "#0E0C14", "red": "#FF7A59", "water": "rgba(255,255,255,0.2)", "water2": "rgba(255,255,255,0.12)", "blur": false, "lb": "#0E0C14", "tiles": {"meteo": {"tile": "#6C4CF5", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.78)", "soft": "rgba(255,255,255,0.16)", "btn": "#FFFFFF", "btnFg": "#6C4CF5", "border": "rgba(0,0,0,0)", "blur": false, "red": "#FFFFFF", "water": "rgba(255,255,255,0.22)", "water2": "rgba(255,255,255,0.13)"}, "maree": {"tile": "#33C7B6", "fg": "#062B27", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#062B27", "btnFg": "#33C7B6", "border": "rgba(0,0,0,0)", "blur": false, "red": "#062B27", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "courses": {"tile": "#FFC93C", "fg": "#2B2100", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#2B2100", "btnFg": "#FFC93C", "border": "rgba(0,0,0,0)", "blur": false, "red": "#2B2100", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "agenda": {"tile": "#FF7A59", "fg": "#2A0E08", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#2A0E08", "btnFg": "#FF7A59", "border": "rgba(0,0,0,0)", "blur": false, "red": "#2A0E08", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "recette": {"tile": "#FF8CC0", "fg": "#2E0A1B", "sub": "rgba(0,0,0,0.62)", "soft": "rgba(0,0,0,0.09)", "btn": "#2E0A1B", "btnFg": "#FF8CC0", "border": "rgba(0,0,0,0)", "blur": false, "red": "#2E0A1B", "water": "rgba(0,0,0,0.10)", "water2": "rgba(0,0,0,0.06)"}, "taches": {"tile": "#1F1B2E", "fg": "#FFFFFF", "sub": "rgba(255,255,255,0.7)", "soft": "rgba(255,255,255,0.12)", "btn": "#FFFFFF", "btnFg": "#1F1B2E", "border": "rgba(0,0,0,0)", "blur": false, "red": "#FF7A59"}}}},
+    ocean:{"jour": {"wall": "radial-gradient(60% 70% at 10% 10%, #F1D9B5 0%, rgba(241,217,181,0) 70%), radial-gradient(60% 70% at 90% 20%, #8FC9D6 0%, rgba(143,201,214,0) 70%), radial-gradient(70% 70% at 50% 100%, #6FA9C2 0%, rgba(111,169,194,0) 70%), #BFD8DC", "tile": "rgba(255,255,255,0.45)", "border": "rgba(255,255,255,0.55)", "fg": "#0F2A33", "sub": "rgba(15,42,51,0.64)", "soft": "rgba(15,42,51,0.08)", "chip": "rgba(255,255,255,0.55)", "btn": "#0F2A33", "btnFg": "#FFFFFF", "red": "#C2410C", "water": "rgba(31,111,139,0.22)", "water2": "rgba(31,111,139,0.14)", "blur": true, "lb": "#BFD8DC"}, "nuit": {"wall": "radial-gradient(60% 70% at 10% 10%, #0B3B47 0%, rgba(11,59,71,0) 70%), radial-gradient(60% 70% at 90% 20%, #123049 0%, rgba(18,48,73,0) 70%), radial-gradient(70% 70% at 50% 100%, #0D3A3A 0%, rgba(13,58,58,0) 70%), #05121A", "tile": "rgba(10,30,40,0.55)", "border": "rgba(255,255,255,0.07)", "fg": "#E6F3F5", "sub": "rgba(230,243,245,0.62)", "soft": "rgba(230,243,245,0.09)", "chip": "rgba(230,243,245,0.10)", "btn": "#E6F3F5", "btnFg": "#05121A", "red": "#F4A27A", "water": "rgba(126,200,227,0.20)", "water2": "rgba(126,200,227,0.12)", "blur": true, "lb": "#05121A"}},
+    graphite:{
+      jour:{ wall:'#D6D3CE', tile:'#E9E7E3', border:'rgba(0,0,0,0)', fg:'#1D1D1F', sub:'rgba(29,29,31,0.62)', soft:'rgba(29,29,31,0.07)', chip:'#E9E7E3', btn:'#1D1D1F', btnFg:'#FFFFFF', red:'#D93A2F', water:'rgba(0,113,227,0.14)', water2:'rgba(0,113,227,0.09)', blur:false },
+      nuit:{ wall:'#000000', tile:'#1C1C1E', border:'rgba(0,0,0,0)', fg:'#FFFFFF', sub:'rgba(255,255,255,0.60)', soft:'rgba(255,255,255,0.08)', chip:'#1C1C1E', btn:'#FFFFFF', btnFg:'#000000', red:'#FF453A', water:'rgba(10,132,255,0.20)', water2:'rgba(10,132,255,0.12)', blur:false }
+    }
+  };
+  function theme(){ return THEMES[st.theme][st.nuit?'nuit':'jour']; }
+  // Icônes repas en aplat monochrome
+  function repasIcon(type, sz){
+    var g = '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-linecap="round" aria-hidden="true">';
+    var vapeur = '<path fill="none" stroke-width="1.6" d="M9 2.5c-.9 1 .9 1.8 0 3M12 2c-.9 1 .9 1.8 0 3M15 2.5c-.9 1 .9 1.8 0 3"/>';
+    if (type==='bol') return g+vapeur+'<path stroke="none" d="M2.5 9.5h19a9.5 9.5 0 0 1-6 8.8V20a1 1 0 0 1-1 1h-5.5a1 1 0 0 1-1-1v-1.7a9.5 9.5 0 0 1-5.5-8.8z"/></svg>';
+    if (type==='plat') return g+vapeur+'<path stroke="none" d="M4 10h16v5.5A3.5 3.5 0 0 1 16.5 19h-9A3.5 3.5 0 0 1 4 15.5z"/><path fill="none" stroke-width="2" d="M1.5 11.5H4M20 11.5h2.5"/></svg>';
+    return g+'<circle cx="12" cy="5.6" r="1.6" stroke="none"/><path stroke="none" d="M3.5 16.5a8.5 8.5 0 0 1 17 0z"/><path fill="none" stroke-width="2" d="M2 19h20"/></svg>';
+  }
+  var svg = function(p, sz, sw){ return '<svg width="'+(sz||20)+'" height="'+(sz||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'; };
+  var P = {
+    cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    pot:'<path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M8 8c0-2 1-2 1-4M12 8c0-2 1-2 1-4M16 8c0-2 1-2 1-4"/>',
+    list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+    lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    photo:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+    moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    palette:'<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+    fs:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    bin:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+    wave:'<path d="M2 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
+    panier:'<path d="M3 10h18l-2 10H5z"/><path d="M8 10l3-6M16 10l-3-6"/><path d="M9 14v3M15 14v3"/>',
+    sport:'<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
+    pro:'<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+    ecole:'<path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11v5c3 2 7 2 10 0v-5"/>',
+    ballon:'<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/><path d="M12 7V3M16 10l4-1M14.5 14.5l2 3.5M9.5 14.5l-2 3.5M8 10L4 9"/>',
+    diner:'<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2 1-3 4-3 7h3"/>',
+    x:'<path d="M6 6l12 12M18 6L6 18"/>', ok:'<path d="M5 12l5 5 9-10"/>', chev:'<path d="M9 6l6 6-6 6"/>',
+    up:'<path d="M12 19V5M6 11l6-6 6 6"/>', down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+    grid:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/>'
+  };
+
+  // Icônes météo monochromes (noir le jour, blanc la nuit)
+  function wIcon(type, sz){
+    var g = '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-linecap="round" aria-hidden="true">';
+    var cloud = '<path stroke="none" d="M17.5 18H7a4.6 4.6 0 0 1-.55-9.17A6 6 0 0 1 18 8.2 4.9 4.9 0 0 1 17.5 18z"/>';
+    if (type==='sun' && st.nuit && sz>30) return g+'<path stroke="none" d="M20.5 14.6A8.6 8.6 0 1 1 9.4 3.5a6.9 6.9 0 0 0 11.1 11.1z"/></svg>';
+    if (type==='sun') return g+'<circle cx="12" cy="12" r="4.6" stroke="none"/><path fill="none" stroke-width="1.9" d="M12 2.2v2.2M12 19.6v2.2M2.2 12h2.2M19.6 12h2.2M5.1 5.1l1.5 1.5M17.4 17.4l1.5 1.5M5.1 18.9l1.5-1.5M17.4 6.6l1.5-1.5"/></svg>';
+    if (type==='partly') return g+'<path fill="none" stroke-width="1.8" d="M16 2.6v1.6M21.4 8h-1.6M20 4l-1.1 1.1M12 4l1.1 1.1"/><path fill="none" stroke-width="1.8" d="M12.6 7.2A3.6 3.6 0 0 1 19.4 9.4"/><g transform="translate(-1.5 3) scale(.9)">'+cloud+'</g></svg>';
+    if (type==='cloud') return g+'<g transform="translate(0 1)">'+cloud+'</g></svg>';
+    return g+'<g transform="translate(0 -2)">'+cloud+'</g><path fill="none" stroke-width="1.9" d="M8.5 19l-1 2.6M12.5 19l-1 2.6M16.5 19l-1 2.6"/></svg>';
+  }
+
+  // Horloge façon StandBy : chiffres ronds et épais, une couleur par chiffre, qui se chevauchent
+  // Teintes de l'horloge par thème : côtières et douces pour Givre, niveaux de gris pour Graphite
+  var COUL = {
+    givre:{ jour:['#5F8FA8','#C98A6E','#6C9A86','#8F81B6'], nuit:['#A8CADB','#EDB89E','#9FC6B4','#C7BAE6'] },
+    graphite:{ jour:['#1D1D1F','#5A5A60','#2E2E33','#7C7C83'], nuit:['#FFFFFF','#A9A9B0','#DADADF','#86868D'] },
+    lin:{ jour:['#6F7B45','#B0603A','#C0913C','#8A7563'], nuit:['#BAC38C','#E99F7B','#E9C47D','#CDB9A6'] },
+    apple:{ jour:['#FF9500','#FF2D55','#AF52DE','#007AFF'], nuit:['#FF9F0A','#FF375F','#BF5AF2','#0A84FF'] },
+    google:{ jour:['#4285F4','#EA4335','#FBBC04','#34A853'], nuit:['#8AB4F8','#F28B82','#FDD663','#81C995'] },
+    pop:{ jour:['#6C4CF5','#FF6A45','#1FB5A8','#FF5FA2'], nuit:['#8F75FF','#FF8A6A','#45D6C8','#FF7DB5'] },
+    ocean:{ jour:['#1F6F8B','#D9964A','#2A9D8F','#264653'], nuit:['#7EC8E3','#F4C38A','#7ED6C6','#A8C5DA'] }
+  };
+  function horloge(hh, size, mode, ombre){
+    var c = ombre ? COUL.givre.nuit : COUL[st.theme][mode], ch = hh.replace(':','').split(''), blend = ombre ? 'normal' : (mode==='nuit' ? 'screen' : 'multiply');
+    var dot = mode==='nuit' ? '#FFFFFF' : '#1D1D1F';
+    var d = function(k){ return '<span class="d" style="color:'+c[k]+';mix-blend-mode:'+blend+'">'+ch[k]+'</span>'; };
+    return '<div class="horloge" role="img" aria-label="'+hh+'" style="font-size:'+size+'px;isolation:isolate'+(ombre?';filter:drop-shadow(0 4px 18px rgba(0,0,0,.25))':'')+'">'
+      + d(0)+d(1)+'<span class="pts" aria-hidden="true"><i style="background:'+dot+'"></i><i style="background:'+dot+'"></i></span>'+d(2)+d(3)+'</div>';
+  }
+  // Grands chiffres des tuiles dans la même forme : ronds, épais, qui se chevauchent légèrement
+  function rond(txt, size, t, deg){
+    var blend = st.nuit ? 'screen' : 'multiply';
+    var out = txt.split('').map(function(c,i){ return '<span class="d" style="color:'+(i%2? t.sub : t.fg)+';mix-blend-mode:'+blend+'">'+c+'</span>'; }).join('');
+    return '<div class="rond" aria-label="'+txt+(deg?'°':'')+'" style="font-size:'+size+'px">'+out+(deg?'<span class="deg" style="color:'+t.fg+'">°</span>':'')+'</div>';
+  }
+  function now(){ var d=new Date(); return { h:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}), j:d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}) }; }
+  function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+  var NOMS = {givre:'Givre', lin:'Lin', ocean:'Océan', apple:'Apple', google:'Google', pop:'Pop', graphite:'Graphite'};
+  var TEINTE = {meteo:0, maree:2, courses:1, agenda:3, recette:1, taches:3, musique:1};
+  function rgba(hex, a){ var n = parseInt(hex.slice(1),16); return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'; }
+  function tk(kind){
+    var b = theme();
+    if (b.tiles && b.tiles[kind]) return Object.assign({}, b, b.tiles[kind]);
+    var c = COUL[st.theme][st.nuit?'nuit':'jour'][TEINTE[kind]], a = st.nuit ? 0.20 : 0.24;
+    return Object.assign({}, b, {tile:'linear-gradient('+rgba(c,a)+','+rgba(c,a)+'), '+b.tile});
+  }
+  // Décalage d'animation calé sur l'horloge : rien ne saute quand l'écran se rafraîchit
+  function dl(dur, off){ return (-(((Date.now()/1000) + (off||0)) % dur)).toFixed(2)+'s'; }
+  // Fond animé de la tuile météo, très discret, selon le temps
+  var METEO = { rain:{lbl:'Averses'}, cloud:{lbl:'Nuageux'}, sun:{lbl:'Ensoleillé'}, partly:{lbl:'Éclaircies'} };
+  function meteoFond(type, t){
+    var o = '<div class="fond" aria-hidden="true">';
+    var nuage = function(x, y, w, op, dur, off){ return '<svg width="'+w+'" height="'+(w*0.5)+'" viewBox="0 0 48 24" style="position:absolute;left:'+x+'%;top:'+y+'px;opacity:'+op+';animation:derive '+dur+'s ease-in-out infinite alternate;animation-delay:'+dl(dur*2,off)+'"><path fill="'+t.fg+'" d="M38 22H10A8 8 0 0 1 9 6.1 11 11 0 0 1 30 4.5 9 9 0 0 1 38 22z"/></svg>'; };
+    if (type==='rain' || type==='cloud' || type==='partly') o += '<div style="position:absolute;inset:0;background:linear-gradient(180deg,'+rgba('#808890',0.16)+',transparent 70%)"></div>';
+    if (type==='rain') {
+      for (var i=0;i<34;i++){
+        var x = (i*37 % 100) + (i%3)*0.7, len = 14 + (i*7 % 12), dur = 1.1 + (i*13 % 9)/10, op = 0.14 + (i % 4)*0.05;
+        o += '<span style="position:absolute;top:0;left:'+x+'%;width:1.6px;height:'+len+'px;border-radius:1px;background:'+t.fg+';opacity:'+op.toFixed(2)+';animation:pluie '+dur.toFixed(2)+'s linear infinite;animation-delay:'+dl(dur, i*0.37)+'"></span>';
+      }
+      o += nuage(-10, -10, 220, 0.07, 26, 0) + nuage(45, 10, 180, 0.06, 32, 5);
+    } else if (type==='cloud') {
+      o += nuage(-15, 0, 240, 0.12, 30, 0) + nuage(35, 60, 200, 0.09, 38, 7) + nuage(5, 150, 260, 0.07, 44, 13);
+    } else {
+      if (st.nuit) {
+        for (var k=0;k<18;k++) o += '<span style="position:absolute;left:'+((k*53)%96+2)+'%;top:'+((k*29)%60+4)+'%;width:3px;height:3px;border-radius:2px;background:'+t.fg+';animation:scintille '+(2.5+k%4)+'s ease-in-out infinite;animation-delay:'+dl(2.5+k%4,k)+'"></span>';
+      } else {
+        o += '<div style="position:absolute;right:-110px;top:-110px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,'+rgba('#FFC24A',0.38)+' 0%,'+rgba('#FFC24A',0.12)+' 45%,transparent 70%)"></div>'
+          + '<div style="position:absolute;right:-170px;top:-170px;width:440px;height:440px;border-radius:50%;opacity:.05;background:repeating-conic-gradient('+t.fg+' 0deg 1.2deg, transparent 1.2deg 15deg);-webkit-mask-image:radial-gradient(circle,transparent 20%,#000 24%,transparent 52%);mask-image:radial-gradient(circle,transparent 20%,#000 24%,transparent 52%);animation:tourne 90s linear infinite;animation-delay:'+dl(90)+'"></div>';
+      }
+      if (type==='partly') o += nuage(-10, 40, 220, 0.12, 30, 0) + nuage(40, 120, 180, 0.08, 36, 9);
+    }
+    return o + '</div>';
+  }
+  function tileStyle(t){ return 'background:'+t.tile+';border:1px solid '+t.border+';color:'+t.fg+(t.blur?';backdrop-filter:blur(28px) saturate(160%);-webkit-backdrop-filter:blur(28px) saturate(160%)':''); }
+  function eventIcon(ic, t){ return '<span style="width:44px;height:44px;flex-shrink:0;border-radius:22px;background:'+t.soft+';display:flex;align-items:center;justify-content:center;color:'+t.fg+'">'+svg(P[ic],21)+'</span>'; }
+
+  var ROUGE = '#E5342A';
+  function iconeEnfant(sz){
+    return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + '<circle cx="9" cy="5.6" r="2.6"/><path d="M4.5 21v-4.5a4.5 4.5 0 0 1 9 0V21"/><path d="M3 12.5l2.6-1.6M15 12.5l-2.6-1.6"/>'
+      + '<circle cx="17.6" cy="16.6" r="5.4" fill="'+ROUGE+'" stroke="none"/><path d="M15 16.6h5.2" stroke="#FFFFFF" stroke-width="2.2"/></svg>';
+  }
+  var CHRONO = '<circle cx="12" cy="13.5" r="7.5"/><path d="M10 2.5h4M12 2.5V6M12 13.5l3-3M18.6 6.4l1.4-1.4"/>';
+  function tmrRestant(){ return st.tmr.end ? Math.max(0, Math.ceil((st.tmr.end - Date.now())/1000)) : st.tmr.restant; }
+  function fmt(s){ var m = Math.floor(s/60), r = s%60; if (m>=60) return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+':'+String(r).padStart(2,'0'); return m+':'+String(r).padStart(2,'0'); }
+  function disque(s, face){ var a = Math.min(s,3600)/3600*360; return 'conic-gradient('+ROUGE+' 0deg '+a.toFixed(2)+'deg, '+face+' '+a.toFixed(2)+'deg 360deg)'; }
+  function minuteur(t){
+    var r = tmrRestant(), enCours = !!st.tmr.end, face = st.nuit ? '#2A2A2E' : '#FFFFFF', ink = st.nuit ? '#F2F2F2' : '#1D1D1F';
+    var panel = st.nuit ? '#1C1C1E' : '#F4F2EE';
+    var nums = '';
+    for (var k=0;k<12;k++){ var ang = k*30*Math.PI/180, R = 196; nums += '<span style="position:absolute;left:'+(220+R*Math.sin(ang)-16)+'px;top:'+(220-R*Math.cos(ang)-12)+'px;width:32px;text-align:center;font-family:Nunito,Inter,sans-serif;font-weight:900;font-size:19px;color:'+ink+'">'+(k*5)+'</span>'; }
+    var cadran = '<div style="position:relative;width:440px;height:440px;border-radius:50%;background:'+face+';box-shadow:0 10px 30px rgba(0,0,0,.18)">'+nums
+      + '<div data-tmr-disc style="position:absolute;left:50px;top:50px;width:340px;height:340px;border-radius:50%;background:'+disque(r, face)+'"></div>'
+      + '<div aria-hidden="true" style="position:absolute;left:50px;top:50px;width:340px;height:340px;border-radius:50%;background:repeating-conic-gradient('+ink+' 0deg .7deg, transparent .7deg 6deg);-webkit-mask-image:radial-gradient(circle,transparent 90%,#000 90.5%);mask-image:radial-gradient(circle,transparent 90%,#000 90.5%);opacity:.55"></div>'
+      + '<div aria-hidden="true" style="position:absolute;left:50px;top:50px;width:340px;height:340px;border-radius:50%;background:repeating-conic-gradient('+ink+' 0deg 1.6deg, transparent 1.6deg 30deg);-webkit-mask-image:radial-gradient(circle,transparent 84%,#000 84.5%);mask-image:radial-gradient(circle,transparent 84%,#000 84.5%)"></div>'
+      + '<div aria-hidden="true" style="position:absolute;left:196px;top:196px;width:48px;height:48px;border-radius:24px;background:'+ink+';box-shadow:0 2px 8px rgba(0,0,0,.3)"></div></div>';
+    var chip = function(m){ var on = st.tmr.total===m*60 && !enCours; return '<button type="button" data-tmrset="'+m+'" style="height:56px;border-radius:18px;border:2px solid '+(on?ROUGE:'transparent')+';background:'+t.soft+';color:'+t.fg+';font-family:Nunito,Inter,sans-serif;font-size:20px;font-weight:900;cursor:pointer">'+m+'<span style="font-family:Inter,sans-serif;font-size:13px;font-weight:600;margin-left:3px">min</span></button>'; };
+    var petit = 'height:56px;border:0;border-radius:28px;background:'+t.soft+';color:'+t.fg+';font-size:16px;font-weight:600;cursor:pointer';
+    var PO = st.portrait;
+    if (PO) cadran = '<div style="width:330px;height:330px;flex-shrink:0"><div style="transform:scale(.75);transform-origin:0 0">'+cadran+'</div></div>';
+    var o = '<div style="position:'+(PO?'fixed':'absolute')+';z-index:10;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center'+(PO?';padding:10px':'')+'">'
+      + '<button type="button" data-act="fermer" aria-label="Fermer" style="position:absolute;inset:0;border:0;background:transparent;cursor:pointer"></button>'
+      + '<div role="dialog" aria-label="Minuteur" style="position:relative;'+(PO?'width:100%;max-height:100%;overflow:auto;border-radius:30px;padding:24px 20px;flex-direction:column;gap:22px':'width:1040px;height:620px;border-radius:40px;padding:40px;gap:48px')+';background:'+panel+';color:'+t.fg+';display:flex;align-items:center">'
+      + cadran
+      + '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:18px'+(PO?';align-self:stretch;order:-1':'')+'">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:28px;font-weight:700;letter-spacing:-.5px;display:flex;align-items:center;gap:10px">'+svg(CHRONO,26,2)+'Minuteur</h3>'
+      + '<button type="button" class="rb" data-act="fermer" aria-label="Fermer" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.x,18,2.4)+'</button></div>'
+      + '<div data-tmr-txt role="timer" style="font-family:Nunito,Inter,sans-serif;font-weight:900;font-size:'+(PO?72:96)+'px;line-height:1;letter-spacing:-2px;color:'+(enCours?ROUGE:t.fg)+'">'+fmt(r)+'</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">'+[1,3,5,10,15,20,30,60].map(chip).join('')+'</div>'
+      + '<div style="display:flex;gap:10px"><button type="button" data-act="tmrMoins" style="flex:1;'+petit+'">− 1 min</button><button type="button" data-act="tmrPlus" style="flex:1;'+petit+'">+ 1 min</button><button type="button" data-act="tmrReset" style="flex:1;'+petit+'">Remettre</button></div>'
+      + '<button type="button" data-act="tmrGo" style="height:68px;border:0;border-radius:34px;background:'+(enCours?t.fg:ROUGE)+';color:'+(enCours?t.btnFg:'#FFFFFF')+';font-size:20px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px">'
+      + (enCours?'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>Pause':'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'+(r<st.tmr.total && r>0?'Reprendre':'Lancer'))+'</button>'
+      + '</div>';
+    if (st.tmr.fini) o += '<div style="position:absolute;inset:0;border-radius:40px;background:'+ROUGE+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;color:#FFFFFF">'
+      + '<div style="animation:clignote 1s ease-in-out infinite;display:flex">'+svg(CHRONO,120,1.6)+'</div><div style="font-size:64px;font-weight:800;letter-spacing:-1px">C’est terminé !</div>'
+      + '<button type="button" data-act="tmrOk" style="height:68px;padding:0 48px;border:0;border-radius:34px;background:#FFFFFF;color:'+ROUGE+';font-size:22px;font-weight:700;cursor:pointer">OK</button></div>';
+    return o + '</div></div>';
+  }
+  function majMinuteur(){
+    var r = tmrRestant(), face = st.nuit ? '#2A2A2E' : '#FFFFFF';
+    screen.querySelectorAll('[data-tmr-txt]').forEach(function(e){ e.textContent = fmt(r); });
+    var d = screen.querySelector('[data-tmr-disc]'); if (d) d.style.background = disque(r, face);
+  }
+  function bip(){
+    try {
+      var ac = st.ac || (st.ac = new (window.AudioContext||window.webkitAudioContext)());
+      for (var i=0;i<9;i++){ var o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + i*0.45 + Math.floor(i/3)*0.5;
+        o.type='sine'; o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
+        g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.35,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.32); o.start(t0); o.stop(t0+0.36); }
+    } catch(e) {}
+  }
+
+  var PICTOS = {
+    manger:{l:'Manger', p:'<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2 1-3 4-3 7h3"/>'},
+    douche:{l:'Douche', p:'<path d="M4 21V6a3 3 0 0 1 3-3h1a3 3 0 0 1 3 3"/><path d="M8 9h7"/><path d="M9 13v1M12 13v1M15 13v1M10.5 17v1M13.5 17v1M12 20.5v.5"/>'},
+    dodo:{l:'Dodo', p:'<path d="M19 15A7.5 7.5 0 1 1 9 5a6 6 0 0 0 10 10z"/><path d="M15 3h3.5L15 7h3.5"/>'},
+    dents:{l:'Dents', p:'<path d="M7.5 3C5.3 3 4 4.7 4 7c0 2 1 3 1.4 5 .4 2 .6 9 2.6 9s1.4-5 4-5 2 5 4 5 2.2-7 2.6-9c.4-2 1.4-3 1.4-5 0-2.3-1.3-4-3.5-4-2 0-2.8 1-4.5 1S9.5 3 7.5 3z"/>'},
+    habiller:{l:'S’habiller', p:'<path d="M8.5 3L3 6l2 4 2.5-1.2V21h9V8.8L19 10l2-4-5.5-3a3.5 3.5 0 0 1-7 0z"/>'},
+    toilettes:{l:'Toilettes', p:'<path d="M5 3h5v8H5z"/><path d="M3 11h18a7 7 0 0 1-6.5 7l.8 3H8.7l.8-3A7 7 0 0 1 3 11z"/>'},
+    bain:{l:'Bain', p:'<path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path d="M6 12V6a2 2 0 0 1 4 0"/><path d="M7 20l-1 2M17 20l1 2"/>'},
+    ecole:{l:'École', p:'<path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11v5c3 2 7 2 10 0v-5"/>'},
+    jouer:{l:'Jouer', p:'<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/><path d="M12 7V3M16 10l4-1M14.5 14.5l2 3.5M9.5 14.5l-2 3.5M8 10L4 9"/>'},
+    histoire:{l:'Histoire', p:'<path d="M2 5h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 5h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>'},
+    voiture:{l:'Voiture', p:'<path d="M3 16v-4l2.5-5h13L21 12v4z"/><circle cx="7.5" cy="16.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/><path d="M3 12h18"/>'},
+    promenade:{l:'Promenade', p:'<path d="M12 2l6 9h-3l4 6H5l4-6H6z"/><path d="M12 17v5"/>'},
+    ecran:{l:'Écran', p:'<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M11 18h2"/>'},
+    calin:{l:'Câlin', p:'<path d="M12 20.5s-8-5-8-11a4.5 4.5 0 0 1 8-2.8 4.5 4.5 0 0 1 8 2.8c0 6-8 11-8 11z"/>'}
+  };
+  var MODELES = { soir:['manger','douche','dents','histoire','dodo'], matin:['manger','habiller','dents','ecole'] };
+  var scenes = [
+    {alt:'aube sur la mer',sky:'#EBCDB9',sun:'#F4A97E',far:'#B9968F',sea:'#8FA9B8',glint:'#F6E3D3',dune:'#5F7066',grass:'#43524A',x:980,y:380},
+    {alt:'plage en plein jour',sky:'#BFD9E8',sun:'#FFF3D1',far:'#8EAE9F',sea:'#3F7FA2',glint:'#E4F1F7',dune:'#D2BD96',grass:'#9C8A5E',x:300,y:170},
+    {alt:'coucher de soleil',sky:'#E7A580',sun:'#FADCAE',far:'#8C6168',sea:'#5E6386',glint:'#F5C9A0',dune:'#38333F',grass:'#26222B',x:640,y:420},
+    {alt:'nuit de pleine lune',sky:'#17202D',sun:'#E6E0CF',far:'#253041',sea:'#1D2B42',glint:'#9EA9BA',dune:'#0F151C',grass:'#0A0F14',x:1040,y:190}
+  ];
+  // =====================================================================
+  //  Tableau de bord famille — version 2 (tout fonctionne sur la tablette,
+  //  les connexions à d'autres outils sont facultatives)
+  // =====================================================================
+  var CLE = 'tdbf-v2';
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function iso(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function jPlus(n){ var d = new Date(); d.setDate(d.getDate()+n); return iso(d); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  // ---- Données par défaut (enregistrées ensuite dans la tablette)
+  function defaut(){
+    return {
+      v:2,
+      conf:{ voixUrl:'https://graphikup.github.io/VoiceApp/', ville:'Plouhinec', lat:47.698, lon:-3.251, theme:'givre', nuitMode:'soleil', nuitDe:'21:00', nuitA:'07:00', nuitManuel:false,
+             anim:true, veilleuse:true, veilleMin:5, nonRepet:4,
+             meteo:'open-meteo', marees:'open-meteo', portLat:47.700, portLon:-3.360, relais:'', secret:'', agendaGoogle:true, partage:true, n8nUrl:'', n8nCle:'',
+             poubelles:[{nom:'Bac jaune', jour:1, freq:0}, {nom:'Ordures ménagères', jour:4, freq:0}] },
+      events:[{t:'Marché',d:jPlus(1),h:'10:30'},{t:'Sport',d:jPlus(2),h:'17:30'},{t:'Rendez-vous client',d:jPlus(3),h:'09:00'},
+              {t:'Réunion parents',d:jPlus(3),h:'18:00'},{t:'Match',d:jPlus(4),h:''},{t:'Dîner chez des amis',d:jPlus(6),h:'20:00'}],
+      courses:['Lait','Pain','Œufs','Pommes','Café','Papier toilette'].map(function(x){ return {t:x, fait:false}; }),
+      taches:[{t:'Acheter une penderie',p:1},{t:'Détapisser la salle',p:1},{t:'Acheter des chaises',p:2},{t:'Purger les radiateurs',p:2},{t:'Fixer l’étagère du salon',p:3},{t:'Repeindre le portail',p:3}].map(function(x){ x.fait=false; return x; }),
+      recettes:[{n:'Gratin de poireaux',ic:'plat'},{n:'Curry de lentilles corail',ic:'bol'},{n:'Lasagnes maison',ic:'plat'},{n:'Soupe de potiron',ic:'bol'},{n:'Poulet rôti, pommes grenaille',ic:'cloche'},{n:'Pâtes carbonara',ic:'bol'},{n:'Galettes complètes',ic:'cloche'}],
+      repas:[{n:'Pâtes carbonara', d:jPlus(-1)}],
+      musique:{favoris:[{n:'Réveil en douceur',u:''},{n:'Apéro',u:''},{n:'Enfants',u:''},{n:'Dîner calme',u:''}]},
+      photos:[]
+    };
+  }
+  var D;
+  try { D = JSON.parse(localStorage.getItem(CLE)); } catch(e) { D = null; }
+  if (!D || D.v!==2) D = defaut();
+  D.conf = Object.assign(defaut().conf, D.conf); D.maj = D.maj || 0;
+  if (!D.musique) D.musique = defaut().musique;
+  function sauver(){ try { localStorage.setItem(CLE, JSON.stringify(D)); return true; } catch(e) { return false; } }
+
+  // Paysage par défaut, dessiné (pas d'image à télécharger)
+  function scene(s, label){
+    return '<svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" role="img" aria-label="'+label+' : '+s.alt+'"><rect width="1280" height="800" fill="'+s.sky+'"/><circle cx="'+s.x+'" cy="'+s.y+'" r="70" fill="'+s.sun+'"/><path d="M0 470 C 180 430, 320 455, 470 440 S 760 400, 900 430 S 1150 450, 1280 425 L 1280 520 L 0 520 Z" fill="'+s.far+'"/><rect y="505" width="1280" height="300" fill="'+s.sea+'"/><path d="M0 560 L 1280 548" stroke="'+s.glint+'" stroke-width="3" opacity=".5"/><path d="M0 690 C 220 640, 420 660, 620 700 S 980 760, 1280 680 L 1280 800 L 0 800 Z" fill="'+s.dune+'"/></svg>';
+  }
+
+  // ---- Relais Google (facultatif) : un petit script Apps Script gratuit, sur le compte Google de la famille.
+  //      Il sert l'agenda Google, la météo meteoblue (clé gardée côté Google) et partage les listes avec les téléphones.
+  var PARTAGE = ['courses','taches','events','recettes','repas','musique'];
+  function relaisUrl(action, extra){ var c = D.conf; return c.relais + (c.relais.indexOf('?')<0?'?':'&') + 'action='+action+'&secret='+encodeURIComponent(c.secret)+(extra||''); }
+  var envoi = null;
+  function modifie(){
+    D.maj = Date.now(); sauver();
+    if (!D.conf.relais || !D.conf.partage) return;
+    clearTimeout(envoi);
+    envoi = setTimeout(function(){
+      var data = {}; PARTAGE.forEach(function(k){ data[k] = D[k]; });
+      // Requête « simple » (texte brut) : pas de pré-vérification CORS, le script Google l'accepte
+      fetch(D.conf.relais, {method:'POST', mode:'no-cors', body:JSON.stringify({secret:D.conf.secret, maj:D.maj, data:data})}).catch(function(){});
+    }, 1500);
+  }
+  function tirer(){
+    if (!D.conf.relais || !D.conf.partage) { st.syncEtat = ''; return; }
+    fetch(relaisUrl('lire')).then(function(r){ return r.json(); }).then(function(j){
+      if (j.erreur) throw new Error(j.erreur);
+      st.syncEtat = 'ok';
+      if (j.maj && j.maj > D.maj && j.data) { PARTAGE.forEach(function(k){ if (j.data[k]!==undefined) D[k] = j.data[k]; }); D.maj = j.maj; sauver(); }
+      else if (!j.maj || j.maj < D.maj) modifie();
+      render();
+    }).catch(function(){ st.syncEtat = 'erreur'; });
+  }
+
+  // ---- Connexion n8n (workflow « Tableau de bord famille ») : météo Open-Meteo, marées WorldTides,
+  //      agenda Google « RDV » et listes Todoist partagées. L'adresse et le code arrivent par le lien : …?n8n=…&cle=…
+  (function(){
+    try {
+      var q = new URLSearchParams(location.search), k = q.get('cle'), u = q.get('n8n');
+      if (k) D.conf.n8nCle = k;
+      if (u) D.conf.n8nUrl = u;
+      else if (k && !D.conf.n8nUrl) D.conf.n8nUrl = 'https://n8n.iakup.fr';
+      if (k || u) { sauver(); history.replaceState(null, '', location.pathname); }
+    } catch(e) {}
+  })();
+  function n8nOn(){ return !!(D.conf.n8nUrl && D.conf.n8nCle); }
+  function n8nAdr(chemin, extra){ return D.conf.n8nUrl.replace(/\/+$/,'') + '/webhook/' + chemin + '?secret=' + encodeURIComponent(D.conf.n8nCle) + (extra||''); }
+  var COCHES = {};   // éléments cochés ici : on les garde barrés quelques heures, Todoist les a déjà fermés
+  function lireN8n(){
+    if (!n8nOn()) return;
+    fetch(n8nAdr('tableau-de-bord')).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }).then(function(j){
+      st.n8nEtat = 'ok'; st.n8nMaj = Date.now();
+      var m = j.meteo;
+      if (m && m.jours && m.jours.length >= 3) {
+        var a = m.actuel || {temp:m.jours[0].max, code:m.jours[0].code}, t0 = wmo(a.code);
+        st.W = {now:{temp:Math.round(a.temp), type:t0, lbl:LBL[t0]}, jours:[0,1,2].map(function(i){ var x = m.jours[i]; return {type:wmo(x.code), max:Math.round(x.max), min:Math.round(x.min), pluie:x.pluie}; })};
+        st.Wetat = 'ok';
+      } else if (st.Wetat !== 'ok') chargerMeteo();      // pas encore en mémoire dans n8n : Open-Meteo en direct
+      var mr = j.marees;
+      if (mr && mr.points && mr.points.length > 2) {
+        var now = Date.now(), ph = mr.points.filter(function(p){ return p.haut && p.t > now - 6.5*3600e3 && p.coef; })[0];
+        st.M = {coef: ph ? ph.coef : '—', points: mr.points}; st.mEtat = 'ok';
+      } else if (st.mEtat !== 'ok') chargerMarees();
+      st.ICS = (j.agenda||[]).map(function(e){ return {t:e.t, d:e.d, h:e.h, ext:true}; }); st.icsEtat = 'ok';
+      var lim = Date.now() - 4*3600e3;
+      Object.keys(COCHES).forEach(function(id){ if (COCHES[id].quand < lim) delete COCHES[id]; });
+      var garde = function(liste, srv){
+        var vus = {}; srv.forEach(function(x){ vus[x.id] = 1; if (COCHES[x.id]) x.fait = true; });   // Todoist pas encore à jour
+        return srv.concat(Object.keys(COCHES).filter(function(id){ return COCHES[id].liste===liste && !vus[id]; }).map(function(id){ return Object.assign({id:id, fait:true}, COCHES[id].x); }));
+      };
+      D.courses = garde('courses', (j.courses||[]).map(function(x){ return {id:x.id, t:x.t, fait:false}; }));
+      if (st.sheet !== 'tache') D.taches = garde('taches', (j.taches||[]).map(function(x){ return {id:x.id, t:x.t, p:x.p||3, fait:false}; }));
+      sauver();
+      var saisie = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if (!saisie && st.sheet !== 'tache') render();
+    }).catch(function(){ st.n8nEtat = 'erreur'; if (st.Wetat !== 'ok') chargerMeteo(); });
+  }
+  function agirN8n(p){
+    if (!n8nOn()) return;
+    var extra = Object.keys(p).map(function(k){ return '&' + k + '=' + encodeURIComponent(p[k]); }).join('');
+    fetch(n8nAdr('tableau-de-bord-action', extra)).then(function(r){ if (!r.ok) throw new Error(r.status); setTimeout(lireN8n, 900); })
+      .catch(function(){ toast('Todoist injoignable, réessayez'); render(); });
+  }
+  function cocher(liste, x){
+    x.fait = !x.fait;
+    if (!n8nOn() || !x.id) return;
+    if (x.fait) { COCHES[x.id] = {liste:liste, quand:Date.now(), x:{t:x.t, p:x.p}}; agirN8n({action:'fermer', id:x.id}); }
+    else { delete COCHES[x.id]; agirN8n({action:'rouvrir', id:x.id}); }
+  }
+  function viderFaits(liste){
+    D[liste].forEach(function(x){ if (x.fait && x.id) delete COCHES[x.id]; });
+    D[liste] = D[liste].filter(function(x){ return !x.fait; });
+  }
+
+  var st = { theme:D.conf.theme, nuit:false, view:'D', sheet:null, detail:0, idx:0, photo:0, mus:{i:0, lecture:false, piste:0}, pause:false, cmd:false,
+             tmr:{total:600, restant:600, end:null, fini:false}, lastTouch:Date.now(), ignoreClick:0, reset:false, newPrio:2,
+             W:null, Wetat:'demo', ICS:[], icsEtat:'', syncEtat:'', M:null, mEtat:'demo', exportTxt:'' };
+  var screen = document.getElementById('screen');
+  P.gear = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
+  P.star = '<path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/>';
+  P.plus = '<path d="M12 5v14M5 12h14"/>';
+  P.sunrise = '<path d="M12 2v7M8 5l4-3 4 3M4.9 10.9l1.4 1.4M19.1 10.9l-1.4 1.4M2 18h2M20 18h2M22 22H2M16 18a4 4 0 0 0-8 0"/>';
+  P.sunset = '<path d="M12 9V2M8 6l4 3 4-3M4.9 10.9l1.4 1.4M19.1 10.9l-1.4 1.4M2 18h2M20 18h2M22 22H2M16 18a4 4 0 0 0-8 0"/>';
+  P.parler = '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5z"/><circle cx="8.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>';
+  P.note = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
+  P.ouvrir = '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
+  P.prec = '<path d="M6 5v14"/><path d="M19 5 9 12l10 7z"/>';
+  P.suiv = '<path d="M18 5v14"/><path d="M5 5l10 7-10 7z"/>';
+  var JOURS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+
+  // ---- Soleil : lever et coucher calculés sur la tablette (formule NOAA)
+  // ---- Lune : phase (croissante / décroissante, forme) et lune montante / descendante (jardinage)
+  function lune(date){
+    var P = 29.530588853, ref = Date.UTC(2000,0,6,18,14);
+    var age = (((date.getTime() - ref) / 864e5) % P + P) % P;
+    var k = (1 - Math.cos(2*Math.PI*age/P)) / 2;           // part éclairée, de 0 à 1
+    var dec = function(t){                                   // déclinaison (formules simplifiées de Meeus)
+      var d = t/864e5 - 10957.5, rad = Math.PI/180;
+      var L = (218.316 + 13.176396*d)*rad, M = (134.963 + 13.064993*d)*rad, F = (93.272 + 13.229350*d)*rad;
+      var l = L + 6.289*rad*Math.sin(M), b = 5.128*rad*Math.sin(F), e = 23.4397*rad;
+      return Math.asin(Math.sin(b)*Math.cos(e) + Math.cos(b)*Math.sin(e)*Math.sin(l));
+    };
+    var t = date.getTime(), croissante = age < P/2;
+    return {k:k, croissante:croissante, montante:dec(t + 6*36e5) > dec(t),
+      nom: k < 0.03 ? 'Nouvelle lune' : k > 0.97 ? 'Pleine lune' : croissante ? 'Croissante' : 'Décroissante'};
+  }
+  function iconeLune(L, sz, col, fond){
+    var c = sz/2, r = sz/2 - 1.5, a = Math.abs(1 - 2*L.k)*r;
+    var f1 = L.croissante ? 1 : 0, f2 = L.k < 0.5 ? (L.croissante ? 0 : 1) : (L.croissante ? 1 : 0);
+    return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 '+sz+' '+sz+'" aria-hidden="true"><circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="'+fond+'" stroke="'+col+'" stroke-width="1" stroke-opacity=".35"/>'
+      + (L.k < 0.03 ? '' : '<path d="M'+c+' '+(c-r)+'A'+r+' '+r+' 0 0 '+f1+' '+c+' '+(c+r)+'A'+a.toFixed(2)+' '+r+' 0 0 '+f2+' '+c+' '+(c-r)+'Z" fill="'+col+'"/>')+'</svg>';
+  }
+  function soleil(date, lat, lon){
+    var rad = Math.PI/180, start = new Date(date.getFullYear(),0,0), doy = Math.floor((date - start)/864e5);
+    var g = 2*Math.PI/365*(doy-1);
+    var eq = 229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+    var de = 0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+    var ha = Math.acos(Math.cos(90.833*rad)/(Math.cos(lat*rad)*Math.cos(de)) - Math.tan(lat*rad)*Math.tan(de))/rad;
+    var base = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    return { lever:new Date(base + (720 - 4*(lon+ha) - eq)*60000), coucher:new Date(base + (720 - 4*(lon-ha) - eq)*60000) };
+  }
+  function hm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function estNuit(){
+    var c = D.conf, n = new Date();
+    if (c.nuitMode==='manuel') return !!c.nuitManuel;
+    if (c.nuitMode==='horaires'){
+      var m = n.getHours()*60+n.getMinutes(), a = c.nuitDe.split(':'), b = c.nuitA.split(':'), de = +a[0]*60+ +a[1], fin = +b[0]*60+ +b[1];
+      return de>fin ? (m>=de || m<fin) : (m>=de && m<fin);
+    }
+    var s = soleil(n, c.lat, c.lon);
+    return n.getTime() > s.coucher.getTime()+30*60000 || n.getTime() < s.lever.getTime()-30*60000;
+  }
+
+  // ---- Poubelles : rappel la veille au soir et le matin même
+  function semaineIso(d){ var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var j = t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-j); var y = new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t-y)/864e5+1)/7); }
+  function collecte(b, d){ if (d.getDay()!==+b.jour) return false; var w = semaineIso(d)%2; return +b.freq===0 || (+b.freq===1 && w===0) || (+b.freq===2 && w===1); }
+  function rappelPoubelles(){
+    var n = new Date(), dem = new Date(); dem.setDate(dem.getDate()+1);
+    var out = [];
+    D.conf.poubelles.forEach(function(b){
+      if (n.getHours()>=17 && collecte(b, dem)) out.push('Ce soir : sortir '+b.nom.toLowerCase().replace(/^bac /,'le bac ').replace(/^ordures/,'les ordures'));
+      else if (n.getHours()<12 && collecte(b, n)) out.push('Collecte ce matin : '+b.nom.toLowerCase());
+    });
+    return out;
+  }
+  // Prochain passage de chaque bac, pour l'affichage permanent
+  function prochainPassage(b){
+    var n = new Date();
+    for (var k=0;k<21;k++){
+      var d = new Date(); d.setDate(d.getDate()+k);
+      if (!collecte(b, d)) continue;
+      if (k===0 && n.getHours()>=12) continue;
+      if (k===0) return {txt:'ce matin', alerte:true};
+      if (k===1) return n.getHours()>=17 ? {txt:'ce soir', alerte:true} : {txt:'demain', alerte:false};
+      return {txt:k<7 ? JOURS[d.getDay()].toLowerCase() : JOURS[d.getDay()].slice(0,3).toLowerCase()+'. '+d.getDate(), alerte:false};
+    }
+    return {txt:'—', alerte:false};
+  }
+  function couleurBac(nom, t){
+    var s = nom.toLowerCase();
+    return /jaune/.test(s) ? '#D9A400' : /vert/.test(s) ? '#3E9B5F' : /bleu/.test(s) ? '#3B78C2' : /marron|bio/.test(s) ? '#8A5A3C' : t.sub;
+  }
+
+  // ---- Météo : démo, Open-Meteo (gratuit, sans clé) ou meteoblue (clé API)
+  function wmo(c){ return c<=1 ? 'sun' : c===2 ? 'partly' : (c===3||c===45||c===48) ? 'cloud' : 'rain'; }
+  function mbJour(p){ return p<=2 ? 'sun' : p===3||p===13||p===14||p===15 ? 'partly' : p===4||p===5||p===16||p===17 ? 'cloud' : 'rain'; }
+  function mbHeure(p){ return p<=3 ? 'sun' : p<=9 ? 'partly' : p<=22 ? 'cloud' : 'rain'; }
+  var LBL = {sun:'Ensoleillé', partly:'Éclaircies', cloud:'Nuageux', rain:'Pluie'};
+  function nomJour(i){ if (i===0) return 'Auj.'; var d = new Date(); d.setDate(d.getDate()+i); return JOURS[d.getDay()].slice(0,3)+'.'; }
+  function meteoDemo(){ return {now:{temp:9, type:'rain', lbl:'Averses'}, jours:[{type:'rain',max:11,min:7},{type:'partly',max:10,min:6},{type:'sun',max:9,min:4}]}; }
+  function chargerMeteo(){
+    var c = D.conf;
+    if (c.meteo==='demo') { st.W = meteoDemo(); st.Wetat = 'demo'; return; }
+    var url = c.meteo==='meteoblue'
+      ? (c.relais ? relaisUrl('meteoblue','&lat='+c.lat+'&lon='+c.lon) : 'relais-manquant:')
+      : 'https://api.open-meteo.com/v1/forecast?latitude='+c.lat+'&longitude='+c.lon+'&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3';
+    fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }).then(function(j){
+      if (j.erreur) throw new Error(j.erreur);
+      var W;
+      if (c.meteo==='meteoblue') {
+        var h1 = j.data_1h, dd = j.data_day, k = 0, now = Date.now();
+        h1.time.forEach(function(t,i){ if (Math.abs(new Date(t.replace(' ','T')).getTime()-now) < Math.abs(new Date(h1.time[k].replace(' ','T')).getTime()-now)) k = i; });
+        var ty = mbHeure(h1.pictocode[k]);
+        W = {now:{temp:Math.round(h1.temperature[k]), type:ty, lbl:LBL[ty]}, jours:[0,1,2].map(function(i){ return {type:mbJour(dd.pictocode[i]), max:Math.round(dd.temperature_max[i]), min:Math.round(dd.temperature_min[i])}; })};
+      } else {
+        var t0 = wmo(j.current.weather_code);
+        W = {now:{temp:Math.round(j.current.temperature_2m), type:t0, lbl:LBL[t0]}, jours:[0,1,2].map(function(i){ return {type:wmo(j.daily.weather_code[i]), max:Math.round(j.daily.temperature_2m_max[i]), min:Math.round(j.daily.temperature_2m_min[i])}; })};
+      }
+      st.W = W; st.Wetat = 'ok'; render();
+    }).catch(function(){ st.W = meteoDemo(); st.Wetat = 'erreur'; render(); });
+  }
+
+  // ---- Marées : calculées à partir du niveau de la mer d'Open-Meteo (gratuit, sans clé, modèle océanique),
+  //      pleines et basses mers repérées sur la tablette, coefficient estimé avec le marnage de Brest.
+  //      Indicatif : ne remplace pas l'annuaire du SHOM pour la navigation.
+  function mareesDemo(){
+    var T0 = Date.UTC(2026,10,21,13,2), Pms = 12.42*3600e3, pts = [], k0 = Math.floor((Date.now()-T0)/Pms) - 1;
+    for (var k=k0; k<k0+5; k++){ pts.push({t:T0+k*Pms, h:1.5}); pts.push({t:T0+k*Pms+Pms/2, h:-1.5}); }
+    return {coef:64, points:pts};
+  }
+  function extremes(time, v){
+    var out = [];
+    for (var i=1;i<v.length-1;i++){
+      if (v[i]==null || v[i-1]==null || v[i+1]==null) continue;
+      var haut = v[i]>v[i-1] && v[i]>=v[i+1], bas = v[i]<v[i-1] && v[i]<=v[i+1];
+      if (!haut && !bas) continue;
+      var den = v[i-1]-2*v[i]+v[i+1], dx = den ? (v[i-1]-v[i+1])/(2*den) : 0;
+      out.push({t:new Date(time[i]).getTime() + dx*3600e3, h:v[i] - (v[i-1]-v[i+1])*dx/4, haut:haut});
+    }
+    return out;
+  }
+  function chargerMarees(){
+    var c = D.conf;
+    if (c.marees!=='open-meteo') { st.M = mareesDemo(); st.mEtat = 'demo'; return; }
+    var url = 'https://marine-api.open-meteo.com/v1/marine?latitude='+c.portLat+',48.383&longitude='+c.portLon+',-4.495&hourly=sea_level_height_msl&timezone=auto&past_days=1&forecast_days=3';
+    fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }).then(function(j){
+      var port = j[0], brest = j[1];
+      var pts = extremes(port.hourly.time, port.hourly.sea_level_height_msl);
+      if (pts.length < 3) throw new Error('vide');
+      var b = extremes(brest.hourly.time, brest.hourly.sea_level_height_msl), now = Date.now(), coef = null;
+      for (var i=0;i<b.length-1;i++){ if (b[i].haut && b[i].t > now - 6*3600e3) { var bas2 = b[i+1] || b[i-1]; coef = Math.round(Math.abs(b[i].h - bas2.h)/6.1*100); break; } }
+      st.M = {coef: coef ? Math.max(20, Math.min(120, coef)) : '—', points:pts};
+      st.mEtat = 'ok'; render();
+    }).catch(function(){ st.M = mareesDemo(); st.mEtat = 'erreur'; render(); });
+  }
+  function niveau(){
+    var M = st.M || mareesDemo(), t = Date.now(), p = M.points;
+    var hs = p.map(function(x){ return x.h; }), mn = Math.min.apply(null, hs), mx = Math.max.apply(null, hs);
+    for (var i=0;i<p.length-1;i++){ var a=p[i], b=p[i+1];
+      if (t>=a.t && t<=b.t){ var f=(t-a.t)/(b.t-a.t), h = a.h+(b.h-a.h)*(1-Math.cos(Math.PI*f))/2; return {h:h, pct:(h-mn)/((mx-mn)||1), monte:b.h>a.h, prochaine:hm(new Date(b.t)), coef:M.coef}; } }
+    return {h:0, pct:.5, monte:true, prochaine:'—', coef:M.coef};
+  }
+
+  // ---- Agenda : rendez-vous saisis sur la tablette + agenda Google via le relais (facultatif)
+  function chargerAgenda(){
+    if (!D.conf.relais || !D.conf.agendaGoogle) { st.ICS = []; st.icsEtat = ''; return; }
+    fetch(relaisUrl('agenda')).then(function(r){ return r.json(); }).then(function(j){
+      if (j.erreur) throw new Error(j.erreur);
+      st.ICS = (j.events||[]).map(function(e){ return {t:e.t, d:e.d, h:e.h, ext:true}; }); st.icsEtat = 'ok'; render();
+    }).catch(function(){ st.ICS = []; st.icsEtat = 'erreur'; render(); });
+  }
+  function iconeEvt(t){
+    t = t.toLowerCase();
+    if (/match|foot|rugby|basket|tennis/.test(t)) return 'ballon';
+    if (/sport|gym|piscine|yoga|course à pied|vélo/.test(t)) return 'sport';
+    if (/march|courses|supermarch/.test(t)) return 'panier';
+    if (/école|ecole|parent|classe|collège|crèche|maîtresse/.test(t)) return 'ecole';
+    if (/dîner|diner|déjeuner|resto|repas|anniv|apéro/.test(t)) return 'diner';
+    if (/rdv|rendez|client|réunion|travail|médecin|dentiste/.test(t)) return 'pro';
+    return 'cal';
+  }
+  function semaine(){
+    var auj = iso(new Date()), fin = jPlus(7);
+    return (n8nOn() ? [] : D.events.map(function(e,i){ return Object.assign({i:i}, e); })).concat(st.ICS)
+      .filter(function(e){ return e.d>=auj && e.d<=fin; })
+      .sort(function(a,b){ return (a.d+(a.h||'00:00')).localeCompare(b.d+(b.h||'00:00')); });
+  }
+  function libJour(d){ var auj = iso(new Date()); if (d===auj) return 'Aujourd’hui'; if (d===jPlus(1)) return 'Demain'; var x = new Date(d+'T12:00'); return JOURS[x.getDay()]+' '+x.getDate(); }
+
+  // ---- Repas du soir : tirage parmi les recettes non mangées ces derniers jours
+  function hash(s){ var h = 0; for (var i=0;i<s.length;i++) h = (h*31 + s.charCodeAt(i))|0; return h; }
+  function repasDuJour(){ var auj = iso(new Date()); return D.repas.filter(function(r){ return r.d===auj; })[0]; }
+  function propositions(){
+    var lim = jPlus(-D.conf.nonRepet), recents = D.repas.filter(function(r){ return r.d>lim; }).map(function(r){ return r.n; });
+    var c = D.recettes.filter(function(r){ return recents.indexOf(r.n)<0; });
+    if (!c.length) c = D.recettes.slice();
+    var auj = iso(new Date());
+    return c.sort(function(a,b){ return hash(a.n+auj) - hash(b.n+auj); });
+  }
+  function dernierRepas(){
+    var auj = iso(new Date()), r = D.repas.filter(function(x){ return x.d<auj; }).sort(function(a,b){ return b.d.localeCompare(a.d); })[0];
+    if (!r) return '';
+    return r.n+' ('+(r.d===jPlus(-1)?'hier':libJour(r.d).toLowerCase())+')';
+  }
+
+  // ---- Tâches
+  var PRIO = {1:'Urgent', 2:'Bientôt', 3:'Un jour'};
+  function prioCol(p, t){ return p===1 ? t.red : (p===2 ? (st.nuit ? '#FFB340' : '#B86A00') : t.sub); }
+  function tachesTriees(){ return D.taches.map(function(x,i){ x.i=i; return x; }).slice().sort(function(a,b){ return (a.fait-b.fait) || (a.p-b.p) || (a.i-b.i); }); }
+  function tacheRow(x, t, fs, colCase){
+    return '<div style="display:flex;align-items:center;gap:4px;width:100%;border-bottom:1px solid '+t.soft+'">'
+      + '<button type="button" class="rb" data-tache="'+x.i+'" aria-label="'+(x.fait?'Remettre à faire':'Marquer comme faite')+' : '+esc(x.t)+'" style="width:44px;height:50px;flex-shrink:0;margin-left:-10px;background:transparent">'
+      + '<span style="width:24px;height:24px;border-radius:12px;border:2px solid '+(x.fait?t.btn:colCase)+';background:'+(x.fait?t.btn:'transparent')+';color:'+t.btnFg+';display:flex;align-items:center;justify-content:center">'+(x.fait?svg(P.ok,13,3):'')+'</span></button>'
+      + '<button type="button" data-detail="'+x.i+'" style="flex:1;min-width:0;min-height:50px;padding:0;border:0;background:transparent;color:'+(x.fait?t.sub:t.fg)+';font-size:'+fs+'px;font-weight:500;line-height:1.25;text-align:left;text-decoration:'+(x.fait?'line-through':'none')+';cursor:pointer;overflow-wrap:anywhere"><span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:6px 0">'+esc(x.t)+'</span></button></div>';
+  }
+
+  // =====================================================================
+  //  Écran principal
+  // =====================================================================
+  function tuileDemo(t, txt){ return '<span style="font-size:12px;font-weight:600;padding:3px 9px;border-radius:10px;background:'+t.soft+';color:'+t.sub+'">'+txt+'</span>'; }
+  function grosBouton(act, label, inner, bg, fg, extra){
+    return '<button type="button" class="rb" data-act="'+act+'" aria-label="'+label+'" title="'+label+'" style="flex:1 1 0;min-width:0;height:92px;border-radius:30px;background:'+bg+';color:'+fg+';gap:10px;font-family:Nunito,Inter,sans-serif;font-size:22px;font-weight:900'+(extra||'')+'">'+inner+'</button>';
+  }
+
+  function dashboard(){
+    var base = theme(), t = base, n = now(), ts, c = D.conf, sun = soleil(new Date(), c.lat, c.lon), PO = st.portrait;
+    // Tailles des tuiles : paysage (tablette) ou portrait (téléphone, 9:16, on fait défiler)
+    var S = PO ? {meteo:'flex:none;min-height:226px', maree:'flex:none;min-height:108px', agenda:'flex:none;height:380px', recette:'flex:none;min-height:206px', courses:'flex:none;min-height:124px', taches:'flex:none;height:360px'}
+               : {meteo:'flex:1 1 0;min-height:250px', maree:'flex:0 0 120px', agenda:'flex:1 1 0;min-height:0', recette:'flex:0 0 218px', courses:'flex:0 0 138px', taches:'flex:1 1 0;min-height:0'};
+    var X = {};
+
+    // ---------- Date, heure, photo, poubelles, outils
+    var r = tmrRestant(), tAct = !!st.tmr.end || st.tmr.fini;
+    var rouge = base.red.length===7 ? base.red : '#E5342A';
+    var info = function(ic, col, nom, val, alerte){
+      return '<div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 '+(alerte?'12px':'2px')+';margin:0 '+(alerte?'-10px':'0')+';border-radius:17px;background:'+(alerte?rgba(rouge,0.16):'transparent')+';font-size:16px">'
+        + '<span style="display:flex;color:'+col+'">'+ic+'</span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:'+(alerte?t.fg:t.sub)+';font-weight:'+(alerte?600:500)+'">'+esc(nom)+'</span>'
+        + '<b style="flex-shrink:0;font-weight:700;color:'+(alerte?rouge:t.fg)+'">'+esc(val)+'</b></div>';
+    };
+    X.entete = '<div style="display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="font-size:'+(PO?22:24)+'px;font-weight:600">'+cap(n.j)+'</div>'
+      + '<button type="button" class="rb" data-sheet="reglages" aria-label="Réglages" style="width:48px;height:48px;border-radius:24px;background:'+t.chip+';color:'+t.fg+(t.blur?';backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)':'')+'">'+svg(P.gear,22)+'</button></div>'
+      + '<div class="zoneHorloge" style="flex:none;height:'+(PO?142:124)+'px;'+(PO?'justify-content:center;':'')+'display:flex;align-items:center;overflow:visible;margin:-4px 0 0 -4px">'+horloge(n.h, PO?170:150, st.nuit?'nuit':'jour')+'</div>';
+    X.infos = '<div style="flex-shrink:0;display:flex;flex-direction:column;gap:2px'+(PO?';padding:0 6px':'')+'">'
+      + c.poubelles.map(function(b){ var p = prochainPassage(b); return info(svg(P.bin,20), couleurBac(b.nom, t), b.nom, p.txt, p.alerte); }).join('')
+      + '</div>';
+    X.boutons = '<div style="flex-shrink:0;display:flex;gap:12px;margin-top:2px">'
+      + grosBouton('voix', 'Picto Voix : l’enfant parle avec ses pictogrammes', svg(P.parler,42,2), '#2F6FDE', '#FFFFFF')
+      + grosBouton('kidslox', 'Kidslox : pause écran de l’enfant', iconeEnfant(42), t.btn, t.btnFg)
+      + grosBouton('tmrOpen', 'Minuteur'+(tAct?' : '+fmt(r)+' restant':''), svg(CHRONO, tAct?30:40, 2)+(tAct?'<span data-tmr-txt>'+fmt(r)+'</span>':''), tAct?ROUGE:t.btn, tAct?'#FFFFFF':t.btnFg, st.tmr.fini?';animation:alerte 1s ease-in-out infinite':'')
+      + '</div>';
+
+    // ---------- Météo et soleil
+    var W = st.W || meteoDemo(), wt = W.now.type;
+    t = tk('meteo'); ts = tileStyle(t);
+    X.meteo = '<section class="tile" style="'+S.meteo+';padding:18px 22px;'+ts+'">'+(c.anim?meteoFond(wt,t):'')
+      + '<div style="position:relative;display:flex;flex-direction:column;height:100%">'
+      + '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="lbl" style="color:'+t.sub+'">'+esc(c.ville)+'</div><span style="display:flex;margin:-6px -6px 0 0">'+wIcon(wt,PO?40:54)+'</span></div>'
+      + '<div style="margin-top:auto;display:flex;align-items:flex-end;gap:14px">'+rond(String(W.now.temp),PO?64:88,t,true)
+      + '<div style="padding-bottom:4px;min-width:0"><div style="font-size:'+(PO?17:20)+'px;font-weight:600;white-space:nowrap">'+W.now.lbl+'</div><div style="font-size:'+(PO?15:17)+'px;color:'+t.sub+'">'+W.jours[0].max+'° / '+W.jours[0].min+'°</div></div></div>'
+      + '<div style="display:flex;gap:14px;margin-top:10px;padding-top:8px;border-top:1px solid '+t.soft+';font-size:15px">'
+      + [1,2].map(function(i){ return '<span style="display:flex;align-items:center;gap:6px;color:'+t.sub+'">'+nomJour(i)+'<span style="color:'+t.fg+';display:flex">'+wIcon(W.jours[i].type,20)+'</span><b style="color:'+t.fg+';font-weight:700">'+W.jours[i].max+'°</b></span>'; }).join('')
+      + '</div>'
+      + '<div style="display:flex;gap:16px;margin-top:6px;font-size:15px;color:'+t.sub+'">'
+      + '<span style="display:flex;align-items:center;gap:6px" title="Lever du soleil">'+svg(P.sunrise,18)+'<b style="color:'+t.fg+';font-weight:600">'+hm(sun.lever)+'</b></span>'
+      + '<span style="display:flex;align-items:center;gap:6px" title="Coucher du soleil">'+svg(P.sunset,18)+'<b style="color:'+t.fg+';font-weight:600">'+hm(sun.coucher)+'</b></span></div>'
+      + (function(){ var L = lune(new Date()); return '<div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px;color:'+t.sub+'" title="Phase de la lune">'+iconeLune(L, 20, t.fg, rgba(t.fg.length===7?t.fg:'#1C2B33', 0.12))
+        + '<span style="min-width:0"><b style="color:'+t.fg+';font-weight:600">'+L.nom+'</b> · '+(L.montante?'montante':'descendante')+'</span></div>'; })()
+      + '</div></section>';
+
+    // ---------- Marée
+    var nv = niveau(), pct = Math.max(14, Math.min(86, 14 + nv.pct*72));
+    var vague = function(col, dy, off){ return '<svg class="vague" width="200%" height="22" viewBox="0 0 400 20" preserveAspectRatio="none" style="position:absolute;left:0;top:'+(dy-20)+'px;display:block;animation-delay:'+dl(9,off||0)+(c.anim?'':';animation:none')+'" aria-hidden="true"><path d="M0 10 Q 25 2 50 10 T 100 10 T 150 10 T 200 10 T 250 10 T 300 10 T 350 10 T 400 10 V 20 H 0 Z" fill="'+col+'"/></svg>'; };
+    t = tk('maree'); ts = tileStyle(t);
+    X.maree = '<section class="tile" style="'+S.maree+';padding:16px 20px 14px;'+ts+'">'
+      + '<div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:'+pct+'%;background:'+t.water+';box-shadow:inset 0 0 0 999px '+t.water2+'">'+vague(t.water2,2,4.5)+vague(t.water,5,0)+'<div style="position:absolute;inset:0;background:'+t.water+'"></div></div>'
+      + '<div style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;height:100%">'
+      + '<div style="display:flex;flex-direction:column;justify-content:space-between;height:100%"><div class="lbl" style="color:'+t.sub+'">'+svg(P.wave,17)+'Marée</div>'+rond(String(nv.coef),42,t)+'</div>'
+      + '<div style="flex-shrink:0;text-align:right;font-size:16px;line-height:1.3;padding-top:18px;white-space:nowrap"><div style="font-weight:600;display:flex;align-items:center;justify-content:flex-end;gap:4px">'+svg(nv.monte?P.up:P.down,15,2.4)+(nv.monte?'Pleine mer':'Basse mer')+'</div><div style="color:'+t.sub+'">à '+nv.prochaine+'</div></div></div></section>';
+
+    // ---------- Agenda
+    t = tk('agenda'); ts = tileStyle(t);
+    var sem = semaine(), last = '';
+    var g = '<section class="tile" style="'+S.agenda+';padding:22px 20px 0 24px;'+ts+'">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;padding-right:4px"><div class="lbl" style="color:'+t.red+'">'+svg(P.cal,18)+'Agenda</div>'
+      + '<button type="button" class="rb" data-sheet="agenda" aria-label="Ajouter ou gérer les rendez-vous" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button></div>'
+      + '<div class="scrollT" style="flex:1 1 0;min-height:0;margin-top:6px">';
+    if (!sem.length) g += '<div style="margin-top:30px;font-size:18px;color:'+t.sub+'">Rien de prévu cette semaine.</div>';
+    sem.forEach(function(e){
+      if (e.d!==last){ g += '<div style="font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:'+(e.d===iso(new Date())?t.red:t.sub)+';margin:16px 0 4px">'+libJour(e.d)+'</div>'; last = e.d; }
+      g += '<div style="display:flex;align-items:center;gap:12px;padding:6px 0">'+eventIcon(iconeEvt(e.t),t)+'<div style="min-width:0;flex:1"><div style="font-size:18px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere">'+esc(e.t)+'</div><div style="font-size:15px;color:'+t.sub+'">'+(e.h||'Toute la journée')+'</div></div></div>';
+    });
+    X.agenda = g + '</div></section>';
+
+    // ---------- Repas du soir, courses, tâches
+    t = tk('recette'); ts = tileStyle(t);
+    var choisi = repasDuJour(), props = propositions(), prop = choisi ? D.recettes.filter(function(x){ return x.n===choisi.n; })[0] || {n:choisi.n, ic:'cloche'} : props[st.idx % props.length];
+    var rc = '<section class="tile" style="'+S.recette+';padding:18px 20px;'+ts+'">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center"><div class="lbl" style="color:'+t.sub+'">'+svg(P.pot,18)+'Ce soir</div>'
+      + '<button type="button" class="rb" data-sheet="recettes" aria-label="Gérer les recettes" title="Recettes" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button></div>'
+      + '<div style="margin-top:auto;display:flex;align-items:center;gap:12px;min-width:0"><span style="display:flex;flex-shrink:0;color:'+t.fg+'">'+repasIcon(prop?prop.ic:'cloche',40)+'</span>'
+      + '<div style="min-width:0"><div style="font-size:21px;font-weight:700;letter-spacing:-.4px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(prop?prop.n:'Ajoutez des recettes')+'</div>'
+      + (choisi?'<div style="font-size:14px;color:'+t.sub+';margin-top:2px">Validé pour ce soir</div>':'')+'</div></div>';
+    if (choisi) rc += '<button type="button" data-act="changer" style="margin-top:12px;height:50px;border:0;border-radius:25px;background:'+t.soft+';color:'+t.fg+';font-size:16px;font-weight:600;cursor:pointer">Changer d’idée</button>';
+    else if (prop) rc += '<div style="margin-top:12px;display:flex;gap:10px"><button type="button" class="rb" data-act="non" aria-label="Autre idée" style="width:50px;height:50px;border-radius:25px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.x,20,2.2)+'</button>'
+      + '<button type="button" class="rb" data-act="oui" data-plat="'+esc(prop.n)+'" style="flex-grow:1;height:50px;border-radius:25px;background:'+t.btn+';color:'+t.btnFg+';gap:8px;font-size:16px;font-weight:600">'+svg(P.ok,18,2.4)+'On fait ça</button></div>';
+    else rc += '<button type="button" data-sheet="recettes" style="margin-top:12px;height:50px;border:0;border-radius:25px;background:'+t.btn+';color:'+t.btnFg+';font-size:16px;font-weight:600;cursor:pointer">Ajouter des recettes</button>';
+    X.recette = rc + '</section>';
+
+    t = tk('courses'); ts = tileStyle(t);
+    var restC = D.courses.filter(function(x){ return !x.fait; });
+    X.courses = '<button type="button" data-sheet="courses" class="tile" style="'+S.courses+';padding:16px 20px;text-align:left;cursor:pointer;font:inherit;'+ts+'">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;width:100%"><span class="lbl" style="color:'+t.sub+'">'+svg(P.panier,17)+'Courses</span><span style="color:'+t.sub+';display:flex">'+svg(P.chev,18)+'</span></div>'
+      + '<div style="margin-top:auto;display:flex;align-items:flex-end;gap:10px;width:100%;min-width:0">'+rond(String(restC.length),46,t)+'<span style="min-width:0;font-size:15px;color:'+t.sub+';padding-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(restC.map(function(x){ return x.t; }).join(', ')||'Liste vide')+'</span></div></button>';
+
+    t = tk('taches'); ts = tileStyle(t);
+    var att = D.taches.filter(function(x){ return !x.fait; }).length;
+    X.taches = '<section class="tile" style="'+S.taches+';padding:18px 20px 0 24px;'+ts+'">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;padding-right:4px"><div class="lbl" style="color:'+t.sub+'">'+svg(P.list,18)+'Tâches · '+att+'</div>'
+      + '<button type="button" class="rb" data-sheet="taches" aria-label="Ajouter ou gérer les tâches" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.plus,20,2.2)+'</button></div>'
+      + '<div class="scrollT" style="flex:1 1 0;min-height:0;margin-top:4px">'
+      + tachesTriees().map(function(x){ return tacheRow(x, t, 17, prioCol(x.p,t)); }).join('')
+      + '</div></section>';
+
+
+    // ---------- Assemblage
+    t = base;
+    var h;
+    if (PO) h = '<div style="width:450px;min-height:'+Math.ceil(st.hPort||800)+'px;padding:18px 16px 30px;display:flex;flex-direction:column;gap:14px;background:'+t.wall+';color:'+t.fg+'">'
+      + '<div style="display:flex;flex-direction:column;gap:6px;padding:0 4px">'+X.entete+'</div>'
+      + X.meteo + X.maree + X.courses + X.recette + X.agenda + X.taches + X.infos + X.boutons;
+    else h = '<div style="width:1280px;height:800px;padding:28px;display:grid;grid-template-columns:340px repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:18px;background:'+t.wall+';color:'+t.fg+'">'
+      + '<div style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px">'
+      + '<div style="display:flex;flex-direction:column;gap:6px;padding:4px 6px 0">'+X.entete+'</div>'+X.meteo
+      + '<div style="padding:0 6px">'+X.infos+'</div>'+X.boutons+'</div>'
+      + '<div style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:18px">'+X.maree+X.agenda+'</div>'
+      + '<div style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:18px">'+X.recette+X.courses+X.taches+'</div>';
+    if (st.toast) h += '<div role="status" style="position:'+(PO?'fixed':'absolute')+';z-index:5;left:50%;top:24px;transform:translateX(-50%);padding:10px 20px;border-radius:22px;background:'+t.btn+';color:'+t.btnFg+';font-size:15px;font-weight:600;white-space:nowrap">'+esc(st.toast)+'</div>';
+    return h + sheet(t) + '</div>';
+  }
+
+  // =====================================================================
+  //  Fenêtres
+  // =====================================================================
+  function panneau(t, titre, body, large){
+    var panel = st.theme==='lin' ? (st.nuit ? '#221C17' : '#F3ECE2') : (st.nuit ? '#1C1C1E' : '#F2F1EE');
+    var PO = st.portrait, pv = PO ? 22 : 28, ph = PO ? 20 : 30;
+    return '<div style="position:'+(PO?'fixed':'absolute')+';z-index:10;inset:0;background:rgba(0,0,0,.32);display:flex;justify-content:flex-end;padding:'+(PO?'10px':'18px')+'">'
+      + '<button type="button" data-act="fermer" aria-label="Fermer" style="position:absolute;inset:0;border:0;background:transparent;cursor:pointer"></button>'
+      + '<div role="dialog" aria-label="'+titre+'" class="dlg" style="position:relative;width:'+(PO?'100%':(large?600:480)+'px')+';border-radius:'+(PO?28:34)+'px;padding:'+pv+'px '+ph+'px;background:'+panel+';color:'+t.fg+';overflow:auto">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:-'+pv+'px;background:'+panel+';margin:-'+pv+'px -'+ph+'px 0;padding:'+pv+'px '+ph+'px 10px;z-index:2"><h3 style="font-size:28px;font-weight:700;letter-spacing:-.5px">'+titre+'</h3>'
+      + '<button type="button" class="rb" data-act="fermer" aria-label="Fermer" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.x,18,2.4)+'</button></div>'
+      + body + '</div></div>';
+  }
+  function champ(t, attrs, ph, sty){ return '<input class="champ" '+attrs+' autocomplete="off" placeholder="'+ph+'" aria-label="'+ph+'" style="'+(sty||'')+'background:'+t.soft+';color:'+t.fg+'">'; }
+  function btnPlein(t, attrs, lab){ return '<button '+attrs+' style="height:52px;padding:0 22px;border:0;border-radius:26px;background:'+t.btn+';color:'+t.btnFg+';font-size:16px;font-weight:600;cursor:pointer">'+lab+'</button>'; }
+  function btnDoux(t, attrs, lab, col){ return '<button type="button" '+attrs+' style="min-height:46px;padding:0 18px;border:0;border-radius:23px;background:'+t.soft+';color:'+(col||t.fg)+';font-size:15px;font-weight:600;cursor:pointer">'+lab+'</button>'; }
+  function titreSec(t, s){ return '<div style="font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:'+t.sub+';margin:26px 0 10px">'+s+'</div>'; }
+  function selectS(t, attrs, opts, val){ return '<select '+attrs+' style="height:48px;padding:0 14px;border-radius:16px;border:0;background:'+t.soft+';color:'+t.fg+';font:500 16px Inter,sans-serif">'+opts.map(function(o){ return '<option value="'+o[0]+'"'+(String(o[0])===String(val)?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'; }
+  function caseC(t, key, val, lab){ return '<label style="display:flex;align-items:center;justify-content:space-between;min-height:52px;border-bottom:1px solid '+t.soft+';font-size:17px;cursor:pointer">'+lab+'<input type="checkbox" data-conf="'+key+'"'+(val?' checked':'')+' style="width:24px;height:24px;accent-color:'+t.btn+'"></label>'; }
+
+  function sheet(t){
+    if (!st.sheet) return '';
+    if (st.sheet==='minuteur') return minuteur(t);
+    var b = '';
+    if (st.sheet==='agenda') {
+      if (n8nOn()) b += '<div style="font-size:16px;line-height:1.45;color:'+t.sub+';margin-top:10px">Les rendez-vous viennent de l’agenda Google « RDV ». Ajoutez-les depuis Google Agenda : ils apparaissent ici dans l’heure.</div>';
+      else b += '<form data-form="evt" style="display:flex;flex-direction:column;gap:10px;margin-top:14px">'+champ(t,'name="v"','Nouveau rendez-vous','flex:none;width:100%;')
+        + '<div style="display:flex;gap:10px"><input type="date" name="d" value="'+jPlus(1)+'" aria-label="Date" class="champ" style="background:'+t.soft+';color:'+t.fg+'"><input type="time" name="h" aria-label="Heure (facultative)" class="champ" style="background:'+t.soft+';color:'+t.fg+'"></div>'
+        + btnPlein(t,'type="submit"','Ajouter au tableau')+'</form>';
+      var sem = semaine(), last = '';
+      sem.forEach(function(e){
+        if (e.d!==last){ b += '<div style="font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:'+t.sub+';margin:18px 0 4px">'+libJour(e.d)+'</div>'; last = e.d; }
+        b += '<div style="display:flex;align-items:center;gap:12px;padding:6px 0">'+eventIcon(iconeEvt(e.t),t)+'<div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:600">'+esc(e.t)+'</div><div style="font-size:15px;color:'+t.sub+'">'+(e.h||'Toute la journée')+(e.ext?' · agenda connecté':'')+'</div></div>'
+          + (e.ext?'':'<button type="button" class="rb" data-supprevt="'+e.i+'" aria-label="Supprimer '+esc(e.t)+'" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.x,16,2.4)+'</button>')+'</div>';
+      });
+      return panneau(t, 'Agenda', b);
+    }
+    if (st.sheet==='courses') {
+      b += '<form data-form="courses" style="display:flex;gap:10px;margin:14px 0 8px">'+champ(t,'name="v"','Ajouter un article')+'<button type="submit" class="rb" aria-label="Ajouter" style="width:52px;height:52px;border-radius:26px;background:'+t.btn+';color:'+t.btnFg+'">'+svg(P.plus,20,2.4)+'</button></form>';
+      D.courses.forEach(function(x,i){
+        b += '<button type="button" data-course="'+i+'" style="display:flex;align-items:center;gap:16px;width:100%;min-height:56px;padding:0;border:0;border-bottom:1px solid '+t.soft+';background:transparent;color:'+(x.fait?t.sub:t.fg)+';font-size:19px;text-align:left;text-decoration:'+(x.fait?'line-through':'none')+';cursor:pointer">'
+          + '<span style="width:28px;height:28px;flex-shrink:0;border-radius:14px;border:2px solid '+(x.fait?t.btn:t.sub)+';background:'+(x.fait?t.btn:'transparent')+';color:'+t.btnFg+';display:flex;align-items:center;justify-content:center">'+(x.fait?svg(P.ok,16,3):'')+'</span>'+esc(x.t)+'</button>';
+      });
+      if (D.courses.some(function(x){ return x.fait; })) b += '<div style="margin-top:16px">'+btnDoux(t,'data-act="viderCourses"','Retirer les articles cochés')+'</div>';
+      return panneau(t, 'Courses', b);
+    }
+    if (st.sheet==='tache') {
+      var x = D.taches[st.detail]; if (!x) { st.sheet = 'taches'; return sheet(t); }
+      b += '<div style="margin-top:18px;font-size:26px;font-weight:700;letter-spacing:-.4px;line-height:1.2;text-decoration:'+(x.fait?'line-through':'none')+'">'+esc(x.t)+'</div>'
+        + titreSec(t,'Priorité') + '<div style="display:flex;gap:8px">'+[1,2,3].map(function(p){ var on = x.p===p; return '<button type="button" data-setprio="'+p+'" aria-pressed="'+on+'" style="flex:1;min-height:46px;border-radius:23px;border:2px solid '+(on?prioCol(p,t):t.soft)+';background:'+(on?t.soft:'transparent')+';color:'+t.fg+';font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px"><span style="width:10px;height:10px;border-radius:5px;background:'+prioCol(p,t)+'"></span>'+PRIO[p]+'</button>'; }).join('')+'</div>'
+        + '<button type="button" data-tache="'+st.detail+'" style="margin-top:24px;width:100%;height:54px;border:0;border-radius:27px;background:'+t.btn+';color:'+t.btnFg+';font-size:16px;font-weight:600;cursor:pointer">'+(x.fait?'Remettre à faire':'C’est fait')+'</button>'
+        + '<div style="display:flex;gap:10px;margin-top:10px">'+btnDoux(t,'data-sheet="taches"','Toutes les tâches')+btnDoux(t,'data-act="supprTache"','Supprimer',t.red)+'</div>';
+      return panneau(t, 'Tâche', b);
+    }
+    if (st.sheet==='taches') {
+      b += '<form data-form="taches" style="display:flex;flex-direction:column;gap:10px;margin:14px 0 6px">'+champ(t,'name="v"','Nouvelle tâche','flex:none;width:100%;')
+        + '<div style="display:flex;gap:8px">'+[1,2,3].map(function(p){ var on = st.newPrio===p; return '<button type="button" data-prio="'+p+'" aria-pressed="'+on+'" style="flex:1;min-height:46px;border-radius:23px;border:2px solid '+(on?prioCol(p,t):t.soft)+';background:'+(on?t.soft:'transparent')+';color:'+t.fg+';font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px"><span style="width:10px;height:10px;border-radius:5px;background:'+prioCol(p,t)+'"></span>'+PRIO[p]+'</button>'; }).join('')+'</div>'
+        + btnPlein(t,'type="submit"','Ajouter la tâche')+'</form>';
+      [1,2,3].forEach(function(p){
+        var lst = D.taches.map(function(x,i){ x.i=i; return x; }).filter(function(x){ return x.p===p; });
+        if (!lst.length) return;
+        b += '<div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:'+prioCol(p,t)+';margin-top:18px"><span style="width:8px;height:8px;border-radius:4px;background:'+prioCol(p,t)+'"></span>'+PRIO[p]+'</div>';
+        lst.forEach(function(x){ b += tacheRow(x, t, 18, t.sub); });
+      });
+      if (D.taches.some(function(x){ return x.fait; })) b += '<div style="margin-top:16px">'+btnDoux(t,'data-act="viderTaches"','Retirer les tâches faites')+'</div>';
+      return panneau(t, 'Tâches', b);
+    }
+    if (st.sheet==='recettes') {
+      b += '<div style="font-size:16px;line-height:1.45;color:'+t.sub+';margin-top:8px">Chaque jour, le tableau propose une recette de cette liste. ✕ passe à une autre idée, « On fait ça » la valide pour ce soir. Une recette mangée n’est plus proposée pendant quelques jours.</div>'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;font-size:17px;border-bottom:1px solid '+t.soft+'">Ne pas reproposer pendant'+selectS(t,'data-nonrepet="1" aria-label="Durée sans reproposer une recette"',[[2,'2 jours'],[3,'3 jours'],[4,'4 jours'],[5,'5 jours'],[7,'1 semaine'],[10,'10 jours'],[14,'2 semaines']],D.conf.nonRepet)+'</div>'
+        + '<form data-form="recette" style="display:flex;gap:10px;margin:14px 0 8px">'+champ(t,'name="v"','Ajouter une recette')+selectS(t,'name="ic" aria-label="Icône"',[['plat','Plat'],['bol','Bol'],['cloche','Assiette']],'plat')+'<button type="submit" class="rb" aria-label="Ajouter" style="width:52px;height:52px;flex-shrink:0;border-radius:26px;background:'+t.btn+';color:'+t.btnFg+'">'+svg(P.plus,20,2.4)+'</button></form>';
+      D.recettes.forEach(function(r,i){
+        b += '<div style="display:flex;align-items:center;gap:14px;min-height:56px;border-bottom:1px solid '+t.soft+'"><span style="display:flex;color:'+t.fg+'">'+repasIcon(r.ic,28)+'</span><span style="flex:1;font-size:18px">'+esc(r.n)+'</span>'
+          + '<button type="button" class="rb" data-supprrecette="'+i+'" aria-label="Supprimer '+esc(r.n)+'" style="width:44px;height:44px;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.x,16,2.4)+'</button></div>';
+      });
+      b += titreSec(t,'Déjà mangé');
+      D.repas.slice().sort(function(a,c2){ return c2.d.localeCompare(a.d); }).slice(0,10).forEach(function(r){ b += '<div style="display:flex;justify-content:space-between;min-height:40px;align-items:center;font-size:16px"><span>'+esc(r.n)+'</span><span style="color:'+t.sub+'">'+libJour(r.d)+'</span></div>'; });
+      return panneau(t, 'Recettes', b);
+    }
+    if (st.sheet==='reglages') return panneau(t, 'Réglages', reglages(t), true);
+    return '';
+  }
+
+  function reglages(t){
+    var c = D.conf, b = '';
+    b += titreSec(t,'Apparence') + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">';
+    ['givre','lin','ocean','graphite','apple','google','pop'].forEach(function(k){
+      var th = THEMES[k][st.nuit?'nuit':'jour'], on = c.theme===k;
+      b += '<button type="button" data-settheme="'+k+'" aria-pressed="'+on+'" style="padding:6px;border-radius:16px;border:2px solid '+(on?t.fg:'transparent')+';background:'+t.soft+';color:'+t.fg+';cursor:pointer"><span style="display:block;height:46px;border-radius:10px;background:'+th.wall+'"></span><span style="display:block;margin-top:6px;font-size:14px;font-weight:600">'+NOMS[k]+'</span></button>';
+    });
+    b += '</div>'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;border-bottom:1px solid '+t.soft+';font-size:17px">Mode nuit'+selectS(t,'data-conf="nuitMode"',[['soleil','Au coucher du soleil'],['horaires','Horaires fixes'],['manuel','Manuel']],c.nuitMode)+'</div>';
+    if (c.nuitMode==='horaires') b += '<div style="display:flex;align-items:center;gap:10px;min-height:60px;border-bottom:1px solid '+t.soft+';font-size:17px">De <input type="time" data-conf="nuitDe" value="'+c.nuitDe+'" class="champ" style="flex:none;width:130px;background:'+t.soft+';color:'+t.fg+'"> à <input type="time" data-conf="nuitA" value="'+c.nuitA+'" class="champ" style="flex:none;width:130px;background:'+t.soft+';color:'+t.fg+'"></div>';
+    if (c.nuitMode==='manuel') b += '<div style="display:flex;gap:8px;padding:10px 0;border-bottom:1px solid '+t.soft+'">'+btnDoux(t,'data-act="jour"'+(c.nuitManuel?'':' aria-pressed="true"'),'Jour')+btnDoux(t,'data-act="nuitOn"'+(c.nuitManuel?' aria-pressed="true"':''),'Nuit')+'</div>';
+    b += caseC(t,'anim',c.anim,'Animations (pluie, vagues…)') + caseC(t,'veilleuse',c.veilleuse,'Veilleuse la nuit (heure seule, très sombre)')
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;border-bottom:1px solid '+t.soft+';font-size:17px">Écran de veille après'+selectS(t,'data-conf="veilleMin"',[[0,'Jamais'],[2,'2 min sans toucher'],[5,'5 min'],[10,'10 min'],[30,'30 min']],c.veilleMin)+'</div>'
+      + '<div style="display:flex;gap:8px;margin-top:12px">'+btnDoux(t,'data-act="veille"','Écran de veille')+btnDoux(t,'data-act="fs"','Plein écran')+'</div>';
+
+    b += titreSec(t,'Lieu') + '<div style="display:flex;gap:8px">'
+      + '<input class="champ" data-conf="ville" value="'+esc(c.ville)+'" aria-label="Ville" style="background:'+t.soft+';color:'+t.fg+'">'
+      + '<input class="champ" type="number" step="0.001" data-conf="lat" value="'+c.lat+'" aria-label="Latitude" style="flex:none;width:110px;background:'+t.soft+';color:'+t.fg+'">'
+      + '<input class="champ" type="number" step="0.001" data-conf="lon" value="'+c.lon+'" aria-label="Longitude" style="flex:none;width:110px;background:'+t.soft+';color:'+t.fg+'"></div>'
+      + '<div style="font-size:14px;color:'+t.sub+';margin-top:8px">Latitude et longitude servent au lever et coucher du soleil (calculés sur la tablette) et à la météo.</div>';
+
+    b += titreSec(t,'Picto Voix') + '<input class="champ" data-conf="voixUrl" value="'+esc(c.voixUrl||'')+'" aria-label="Lien de l’appli Picto Voix" placeholder="https://…" style="width:100%;background:'+t.soft+';color:'+t.fg+'">'
+      + '<div style="font-size:13px;color:'+t.sub+';margin-top:6px">Le bouton bleu ouvre l’appli de communication de l’enfant.</div>';
+    b += titreSec(t,'Poubelles');
+    c.poubelles.forEach(function(p,i){
+      b += '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><input class="champ" data-bin="'+i+'" data-champ="nom" value="'+esc(p.nom)+'" aria-label="Nom du bac" style="flex:1 0 100%;background:'+t.soft+';color:'+t.fg+'">'
+        + selectS(t,'data-bin="'+i+'" data-champ="jour" aria-label="Jour de collecte"',[[1,'Lun.'],[2,'Mar.'],[3,'Mer.'],[4,'Jeu.'],[5,'Ven.'],[6,'Sam.'],[0,'Dim.']],p.jour)
+        + selectS(t,'data-bin="'+i+'" data-champ="freq" aria-label="Fréquence"',[[0,'Chaque sem.'],[1,'Sem. paires'],[2,'Sem. impaires']],p.freq)
+        + '<button type="button" class="rb" data-supprbin="'+i+'" aria-label="Retirer ce bac" style="width:44px;height:44px;flex-shrink:0;border-radius:22px;background:'+t.soft+';color:'+t.fg+'">'+svg(P.x,16,2.4)+'</button></div>';
+    });
+    b += btnDoux(t,'data-act="ajoutBin"','+ Ajouter un bac') + '<div style="font-size:14px;color:'+t.sub+';margin-top:8px">Rappel affiché la veille à partir de 17 h et le matin même. (Semaine actuelle : '+(semaineIso(new Date())%2?'impaire':'paire')+'.)</div>';
+
+    var etat = function(e){ return e==='ok' ? '<span style="color:#2E9E5B;font-weight:600">connecté</span>' : e==='erreur' ? '<span style="color:'+t.red+';font-weight:600">connexion impossible</span>' : '<span style="color:'+t.sub+'">non utilisé</span>'; };
+    var ligne = 'display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;font-size:17px;border-bottom:1px solid '+t.soft;
+    var inp = function(key, val, ph, w){ return '<input class="champ" data-conf="'+key+'" value="'+esc(val)+'" placeholder="'+ph+'" aria-label="'+ph+'" style="'+(w?'flex:none;width:'+w+'px;':'width:100%;flex:none;')+'background:'+t.soft+';color:'+t.fg+'">'; };
+    b += titreSec(t,'Connexion')
+      + '<div style="'+ligne+'"><span>n8n · '+etat(n8nOn() ? (st.n8nEtat||'') : '')+'</span>'+(st.n8nMaj ? '<span style="font-size:14px;color:'+t.sub+'">à jour à '+hm(new Date(st.n8nMaj))+'</span>' : '')+'</div>'
+      + '<div style="height:8px"></div>' + inp('n8nUrl', c.n8nUrl||'', 'Adresse n8n (https://n8n.iakup.fr)')
+      + '<div style="height:8px"></div>' + inp('n8nCle', c.n8nCle||'', 'Code secret')
+      + '<div style="font-size:14px;line-height:1.45;color:'+t.sub+';margin-top:8px">Météo Open-Meteo, marées d’Étel (WorldTides), agenda Google « RDV » et listes Todoist partagées. Sans connexion, le tableau affiche des exemples.</div>';
+
+    b += titreSec(t,'Sauvegarde')
+      + '<div style="display:flex;flex-wrap:wrap;gap:8px">'+btnDoux(t,'data-act="exporter"','Exporter')+btnDoux(t,'data-act="importer"','Importer')+btnDoux(t,'data-act="reset"', st.reset?'Confirmer : tout effacer':'Réinitialiser', t.red)+'</div>'
+      + '<textarea data-zone="io" aria-label="Données de sauvegarde" placeholder="Collez ici une sauvegarde puis touchez Importer" style="margin-top:10px;width:100%;height:110px;border-radius:16px;border:0;padding:12px;background:'+t.soft+';color:'+t.fg+';font:13px ui-monospace,monospace">'+esc(st.exportTxt)+'</textarea>'
+      + '<div style="height:20px"></div>';
+    return b;
+  }
+
+  // ---- Veille photos et veilleuse de nuit
+  function veille(){
+    var n = now(), nb = scenes.length, i = st.photo % nb, img, bas = st.portrait && innerHeight < 520;
+    img = scene(scenes[i], 'Paysage');
+    var h = '<div style="'+(st.portrait?'position:fixed;inset:0':'width:1280px;height:800px;position:relative')+';overflow:hidden;color:#FFFFFF;background:#000">'+img
+      + '<div aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:'+(st.portrait?'46%':'55%')+';background:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,0))"></div>'
+      + '<button type="button" data-act="cmd" aria-label="Afficher ou masquer les commandes" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer"></button>'
+      + '<div style="position:absolute;left:0;right:0;top:'+(bas?24:56)+'px;text-align:center;pointer-events:none;text-shadow:0 1px 14px rgba(0,0,0,.3)"><div style="font-size:24px;font-weight:600">'+cap(n.j)+'</div><div style="display:flex;justify-content:center;margin-top:18px">'+horloge(n.h, bas?100:(st.portrait?140:230), 'nuit', true)+'</div></div>'
+      + '<div style="position:absolute;left:0;right:0;bottom:'+(bas?14:40)+'px;display:flex;justify-content:center;gap:10px;pointer-events:none">'
+      + Array.from({length:nb}).map(function(_,k){ return '<span style="width:'+(k===i?28:8)+'px;height:8px;border-radius:4px;background:#FFFFFF;opacity:'+(k===i?1:.55)+'"></span>'; }).join('')+'</div>';
+    if (st.cmd) {
+      var big = 'pointer-events:auto;width:'+(st.portrait?96:128)+'px;height:'+(st.portrait?96:128)+'px;flex-direction:column;gap:10px;border-radius:64px;font-size:15px;font-weight:600;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)';
+      h += '<div style="position:absolute;inset:0;display:flex;align-items:'+(st.portrait?'flex-end':'center')+';justify-content:center;gap:44px;padding:'+(st.portrait?(bas?'0 0 40px':'0 0 70px'):'120px 0 0')+';background:rgba(0,0,0,.25);pointer-events:none">'
+        + '<button type="button" class="rb" data-act="pause" style="'+big+';background:rgba(255,255,255,.22);color:#FFFFFF">'+(st.pause?'<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Reprendre':'<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>Pause')+'</button>'
+        + '<button type="button" class="rb" data-act="tableau" style="'+big+';background:#FFFFFF;color:#1D1D1F">'+svg(P.grid,32)+'Tableau</button></div>';
+    }
+    return h + '</div>';
+  }
+  function veilleuse(){
+    var n = now();
+    return '<div style="'+(st.portrait?'position:fixed;inset:0':'width:1280px;height:800px')+';background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;opacity:.38">'
+      + '<div style="font-size:22px;font-weight:600;color:#BFBFBF">'+cap(n.j)+'</div>'+horloge(n.h, st.portrait?140:230, 'nuit')+'</div>';
+  }
+
+  // =====================================================================
+  //  Affichage et interactions
+  // =====================================================================
+  function render(){
+    st.theme = D.conf.theme; st.nuit = estNuit();
+    var sc = screen.querySelector('.scrollT'), top = sc ? sc.scrollTop : 0;
+    var scs = screen.querySelectorAll('.scrollT'), tops = Array.prototype.map.call(scs, function(e){ return e.scrollTop; });
+    var dlg = screen.querySelector('[role=dialog]'), dtop = dlg ? dlg.scrollTop : 0;
+    screen.innerHTML = st.view==='V' ? veille() : st.view==='N' ? veilleuse() : dashboard();
+    screen.querySelectorAll('.scrollT').forEach(function(e,i){ if (tops[i]!=null) e.scrollTop = tops[i]; });
+    dlg = screen.querySelector('[role=dialog]'); if (dlg) dlg.scrollTop = dtop;
+    document.body.style.background = st.view!=='D' ? '#000' : (theme().lb || (st.nuit ? '#000' : '#C9CFD6'));
+    ajusterHorloge();
+  }
+  function ajusterHorloge(){
+    var zone = screen.querySelector('.zoneHorloge'); if (!zone) return;
+    var el = zone.querySelector('.horloge'), base = 170;
+    el.style.fontSize = base+'px';
+    var r = Math.min(1, (zone.clientWidth - 8) / el.scrollWidth, (zone.clientHeight - 6) / el.offsetHeight);
+    if (r < 1) el.style.fontSize = Math.floor(base * r)+'px';
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ ajusterHorloge(); });
+  // Paysage (tablette) : l'écran 1280 × 800 est mis à l'échelle.
+  // Portrait (téléphone, 9:16) : une colonne de 450 px de large, agrandie à la largeur, qu'on fait défiler.
+  function fit(){
+    var W = window.innerWidth, H = window.innerHeight, ss = screen.style, bs = document.body.style;
+    st.portrait = H > W * 1.15 || Math.min(W, H) < 600;
+    if (st.portrait) {
+      // En portrait la colonne prend toute la largeur ; téléphone à l'horizontale : colonne centrée, taille normale
+      var z = H > W ? W / 450 : Math.min(W / 450, 1.1);
+      ss.transform = 'none'; ss.left = '0'; ss.top = '0'; ss.position = 'relative'; ss.width = '450px'; ss.height = 'auto'; ss.overflow = 'visible'; ss.zoom = z; ss.margin = '0 auto';
+      st.hPort = H / z; bs.overflowY = 'auto'; bs.overflowX = 'hidden';
+    } else {
+      var sc = Math.min(W/1280, H/800);
+      ss.zoom = ''; ss.position = ''; ss.width = ''; ss.height = ''; ss.overflow = ''; ss.margin = ''; bs.overflowY = ''; bs.overflowX = '';
+      ss.transform = 'scale('+sc+')'; ss.left = ((W - 1280*sc)/2)+'px'; ss.top = ((H - 800*sc)/2)+'px';
+    }
+  }
+  function toast(txt){ st.toast = txt; clearTimeout(window.__tt); window.__tt = setTimeout(function(){ st.toast = null; render(); }, 1800); }
+
+  // Toucher l'écran réveille la veilleuse ou les photos
+  document.addEventListener('pointerdown', function(){
+    st.lastTouch = Date.now();
+    if (st.view==='N') { st.view = 'D'; st.ignoreClick = Date.now(); render(); }
+  }, true);
+
+  document.addEventListener('click', function(e){
+    if (Date.now() - st.ignoreClick < 500) return;
+    var b = e.target.closest('button'); if (!b) return;
+    var d = b.dataset, sv = true;
+    if (d.sheet) { st.sheet = d.sheet; st.reset = false; }
+    else if (d.course !== undefined) cocher('courses', D.courses[+d.course]);
+    else if (d.tache !== undefined) cocher('taches', D.taches[+d.tache]);
+    else if (d.detail !== undefined) { st.detail = +d.detail; st.sheet = 'tache'; }
+    else if (d.prio) st.newPrio = +d.prio;
+    else if (d.setprio) { var tp = D.taches[st.detail]; tp.p = +d.setprio; if (n8nOn() && tp.id) agirN8n({action:'priorite', id:tp.id, p:tp.p}); }
+    else if (d.settheme) D.conf.theme = d.settheme;
+    else if (d.supprevt !== undefined) D.events.splice(+d.supprevt, 1);
+    else if (d.supprrecette !== undefined) D.recettes.splice(+d.supprrecette, 1);
+    else if (d.supprbin !== undefined) D.conf.poubelles.splice(+d.supprbin, 1);
+    else if (d.tmrset) { st.tmr.end = null; st.tmr.fini = false; st.tmr.total = st.tmr.restant = (+d.tmrset)*60; }
+    else switch(d.act){
+      case 'voix':
+        // Picto Voix (web app) : sur Android, le lien s'ouvre dans l'appli installée
+        try { window.open(D.conf.voixUrl || 'https://graphikup.github.io/VoiceApp/', '_blank', 'noopener'); } catch(err) {}
+        sv = false; break;
+      case 'kidslox':
+        // Sur la tablette, Fully Kiosk Browser permet d'ouvrir l'appli Kidslox
+        try { if (window.fully && fully.startApplication) { fully.startApplication('com.kidslox.app'); return; } } catch(err) {}
+        toast('Kidslox s’ouvrira depuis la tablette (Fully Kiosk)'); break;
+      case 'fermer': st.sheet = null; st.reset = false; break;
+      case 'oui': D.repas = D.repas.filter(function(r){ return r.d!==iso(new Date()); }); D.repas.push({n:d.plat, d:iso(new Date())}); break;
+      case 'non': st.idx++; break;
+      case 'changer': D.repas = D.repas.filter(function(r){ return r.d!==iso(new Date()); }); st.idx++; break;
+      case 'viderCourses': viderFaits('courses'); break;
+      case 'viderTaches': viderFaits('taches'); break;
+      case 'supprTache': var ts = D.taches[st.detail]; if (n8nOn() && ts && ts.id) { delete COCHES[ts.id]; agirN8n({action:'supprimer', id:ts.id}); } D.taches.splice(st.detail,1); st.sheet = 'taches'; break;
+      case 'ajoutBin': D.conf.poubelles.push({nom:'Nouveau bac', jour:1, freq:0}); break;
+      case 'jour': D.conf.nuitManuel = false; break;
+      case 'nuitOn': D.conf.nuitManuel = true; break;
+      case 'fs': try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function(){}); } catch(err) {} return;
+      case 'veille': st.view = 'V'; st.sheet = null; st.cmd = false; break;
+      case 'cmd': st.cmd = !st.cmd; break;
+      case 'pause': st.pause = !st.pause; break;
+      case 'tableau': st.view = 'D'; st.cmd = false; st.lastTouch = Date.now(); break;
+      case 'tmrOpen': st.sheet = 'minuteur'; break;
+      case 'tmrGo':
+        try { st.ac = st.ac || new (window.AudioContext||window.webkitAudioContext)(); if (st.ac.resume) st.ac.resume(); } catch(err) {}
+        if (st.tmr.end) { st.tmr.restant = tmrRestant(); st.tmr.end = null; }
+        else { if (st.tmr.restant<=0) st.tmr.restant = st.tmr.total; st.tmr.end = Date.now() + st.tmr.restant*1000; st.tmr.fini = false; }
+        break;
+      case 'tmrPlus': if (st.tmr.end) st.tmr.end += 60000; else { st.tmr.restant += 60; st.tmr.total = Math.max(st.tmr.total, st.tmr.restant); } break;
+      case 'tmrMoins': if (st.tmr.end) st.tmr.end = Math.max(Date.now()+1000, st.tmr.end - 60000); else { st.tmr.restant = Math.max(60, st.tmr.restant - 60); } break;
+      case 'tmrReset': st.tmr.end = null; st.tmr.restant = st.tmr.total; st.tmr.fini = false; break;
+      case 'tmrOk': st.tmr.fini = false; st.tmr.restant = st.tmr.total; break;
+      case 'exporter':
+        st.exportTxt = JSON.stringify(D);
+        try { navigator.clipboard.writeText(st.exportTxt).then(function(){ toast('Sauvegarde copiée'); render(); }, function(){}); } catch(err) {}
+        try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([st.exportTxt],{type:'application/json'})); a.download = 'tableau-de-bord-sauvegarde.json'; a.click(); } catch(err) {}
+        break;
+      case 'importer':
+        var z = screen.querySelector('[data-zone=io]');
+        try { var nd = JSON.parse(z.value); if (nd && nd.v===2 && nd.conf) { D = nd; toast('Sauvegarde importée'); chargerTout(); } else toast('Sauvegarde non reconnue'); } catch(err) { toast('Sauvegarde non reconnue'); }
+        break;
+      case 'reset':
+        if (!st.reset) { st.reset = true; sv = false; break; }
+        D = defaut(); st.reset = false; st.sheet = null; toast('Tableau réinitialisé'); chargerTout(); break;
+      default: return;
+    }
+    if (sv) modifie();
+    render();
+  });
+
+  document.addEventListener('change', function(e){
+    var el = e.target, d = el.dataset;
+    if (d.conf) {
+      var v = el.type==='checkbox' ? el.checked : (el.type==='number' || d.conf==='veilleMin') ? parseFloat(el.value) : el.value;
+      D.conf[d.conf] = v; sauver();
+      if (['meteo','lat','lon','relais','secret'].indexOf(d.conf)>=0) chargerMeteo();
+      if (['marees','portLat','portLon'].indexOf(d.conf)>=0) chargerMarees();
+      if (['relais','secret','agendaGoogle','partage'].indexOf(d.conf)>=0) { chargerAgenda(); tirer(); }
+      if (['n8nUrl','n8nCle'].indexOf(d.conf)>=0) chargerTout();
+      render();
+    } else if (d.nonrepet) {
+      D.conf.nonRepet = +el.value; sauver(); render();
+    } else if (d.bin !== undefined) {
+      var p = D.conf.poubelles[+d.bin]; p[d.champ] = d.champ==='nom' ? el.value : +el.value; sauver(); render();
+    }
+  });
+
+  document.addEventListener('submit', function(e){
+    e.preventDefault();
+    var f = e.target, v = ((f.elements.v && f.elements.v.value) || '').trim(); if (!v) return;
+    if (f.dataset.form==='courses') { D.courses.push({t:v, fait:false}); agirN8n({action:'ajouter', liste:'courses', t:v}); }
+    else if (f.dataset.form==='taches') { D.taches.push({t:v, p:st.newPrio, fait:false}); agirN8n({action:'ajouter', liste:'taches', t:v, p:st.newPrio}); }
+    else if (f.dataset.form==='recette') D.recettes.push({n:v, ic:f.elements.ic.value});
+    else if (f.dataset.form==='evt') D.events.push({t:v, d:f.elements.d.value || jPlus(0), h:f.elements.h.value || ''});
+    modifie(); render();
+    var inp = screen.querySelector('form [name=v]'); if (inp) inp.focus();
+  });
+
+  // Minuteur : chaque seconde
+  setInterval(function(){
+    if (!st.tmr.end) return;
+    if (tmrRestant() <= 0) { st.tmr.end = null; st.tmr.restant = 0; st.tmr.fini = true; st.sheet = 'minuteur'; st.view = 'D'; st.lastTouch = Date.now(); bip(); render(); }
+    else majMinuteur();
+  }, 1000);
+  // Horloge, nuit, veille : toutes les 10 secondes
+  setInterval(function(){
+    var idle = Date.now() - st.lastTouch, nuit = estNuit();
+    if (st.view==='D' && !st.portrait && !st.sheet && !st.tmr.end && !st.tmr.fini) {
+      if (nuit && D.conf.veilleuse && idle > 60000) st.view = 'N';
+      else if (!nuit && D.conf.veilleMin > 0 && idle > D.conf.veilleMin*60000) { st.view = 'V'; st.cmd = false; }
+    }
+    if (st.view==='V' && nuit && D.conf.veilleuse) st.view = 'N';
+    if (st.sheet) return;
+    render();
+  }, 10000);
+  // Cadre photo du tableau : une nouvelle photo toutes les 20 secondes
+  // Défilement des photos
+  setInterval(function(){ if (st.view==='V' && !st.pause) { st.photo++; render(); } }, 8000);
+  // Données connectées : toutes les 30 minutes
+  function chargerTout(){ if (n8nOn()) { lireN8n(); return; } chargerMeteo(); chargerMarees(); chargerAgenda(); tirer(); }
+  setInterval(function(){ if (n8nOn()) lireN8n(); else tirer(); }, 60000);
+  setInterval(chargerTout, 30*60000);
+
+  window.addEventListener('resize', function(){ var avant = st.portrait; fit(); if (avant !== st.portrait || st.portrait) render(); });
+  chargerTout(); fit(); render();
+})();
+</script>
+</body>
+</html>

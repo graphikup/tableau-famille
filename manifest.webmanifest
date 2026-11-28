@@ -1,0 +1,17 @@
+{
+  "name": "Tableau de bord famille",
+  "short_name": "Famille",
+  "description": "Heure, météo, marées, agenda, courses et tâches de la maison.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#E9EEF2",
+  "theme_color": "#2F6FDE",
+  "icons": [
+    {"src": "icone-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icone-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
