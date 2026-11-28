@@ -457,6 +457,7 @@
   P.sunrise = '<path d="M12 2v7M8 5l4-3 4 3M4.9 10.9l1.4 1.4M19.1 10.9l-1.4 1.4M2 18h2M20 18h2M22 22H2M16 18a4 4 0 0 0-8 0"/>';
   P.sunset = '<path d="M12 9V2M8 6l4 3 4-3M4.9 10.9l1.4 1.4M19.1 10.9l-1.4 1.4M2 18h2M20 18h2M22 22H2M16 18a4 4 0 0 0-8 0"/>';
   P.parler = '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5z"/><circle cx="8.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>';
+  P.veille = '<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M3 15l5-5 4 4 3-3 6 6"/><circle cx="16" cy="8.5" r="1.6"/><path d="M8 21h8"/>';
   P.partage = '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/>';
   P.note = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
   P.ouvrir = '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
@@ -665,7 +666,7 @@
   // =====================================================================
   function tuileDemo(t, txt){ return '<span style="font-size:12px;font-weight:600;padding:3px 9px;border-radius:10px;background:'+t.soft+';color:'+t.sub+'">'+txt+'</span>'; }
   function grosBouton(act, label, inner, bg, fg, extra){
-    return '<button type="button" class="rb" data-act="'+act+'" aria-label="'+label+'" title="'+label+'" style="flex:1 1 0;min-width:0;height:92px;border-radius:30px;background:'+bg+';color:'+fg+';gap:10px;font-family:Nunito,Inter,sans-serif;font-size:22px;font-weight:900'+(extra||'')+'">'+inner+'</button>';
+    return '<button type="button" class="rb" data-act="'+act+'" aria-label="'+label+'" title="'+label+'" style="flex:1 1 0;min-width:0;height:88px;border-radius:28px;background:'+bg+';color:'+fg+';gap:10px;font-family:Nunito,Inter,sans-serif;font-size:22px;font-weight:900'+(extra||'')+'">'+inner+'</button>';
   }
 
   function dashboard(){
@@ -689,10 +690,11 @@
     X.infos = '<div style="flex-shrink:0;display:flex;flex-direction:column;gap:2px'+(PO?';padding:0 6px':'')+'">'
       + c.poubelles.map(function(b){ var p = prochainPassage(b); return info(svg(P.bin,20), couleurBac(b.nom, t), b.nom, p.txt, p.alerte); }).join('')
       + '</div>';
-    X.boutons = '<div style="flex-shrink:0;display:flex;gap:12px;margin-top:2px">'
+    X.boutons = '<div style="flex-shrink:0;display:flex;gap:10px;margin-top:2px">'
       + grosBouton('voix', 'Picto Voix : l’enfant parle avec ses pictogrammes', svg(P.parler,42,2), '#2F6FDE', '#FFFFFF')
       + grosBouton('kidslox', 'Kidslox : pause écran de l’enfant', iconeEnfant(42), t.btn, t.btnFg)
-      + grosBouton('tmrOpen', 'Minuteur'+(tAct?' : '+fmt(r)+' restant':''), svg(CHRONO, tAct?30:40, 2)+(tAct?'<span data-tmr-txt>'+fmt(r)+'</span>':''), tAct?ROUGE:t.btn, tAct?'#FFFFFF':t.btnFg, st.tmr.fini?';animation:alerte 1s ease-in-out infinite':'')
+      + grosBouton('tmrOpen', 'Minuteur'+(tAct?' : '+fmt(r)+' restant':''), (tAct ? '<span data-tmr-txt>'+fmt(r)+'</span>' : svg(CHRONO, 38, 2)), tAct?ROUGE:t.btn, tAct?'#FFFFFF':t.btnFg, st.tmr.fini?';animation:alerte 1s ease-in-out infinite':'')
+      + grosBouton('veille', 'Écran de veille', svg(P.veille, 38, 2), t.btn, t.btnFg)
       + '</div>';
 
     // ---------- Météo et soleil
