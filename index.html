@@ -792,7 +792,7 @@
     else if (PO) h = '<div style="width:450px;min-height:'+Math.ceil(st.hPort||800)+'px;padding:18px 16px 30px;display:flex;flex-direction:column;gap:14px;background:'+t.wall+';color:'+t.fg+'">'
       + '<div style="display:flex;flex-direction:column;gap:6px;padding:0 4px">'+X.entete+'</div>'
       + X.meteo + X.maree + X.courses + X.recette + X.agenda + X.taches + X.infos + X.boutons;
-    else h = '<div style="width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px;padding:28px;display:grid;grid-template-columns:340px repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:18px;background:'+t.wall+';color:'+t.fg+'">'
+    else h = '<div style="width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px;padding:28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:18px;background:'+t.wall+';color:'+t.fg+'">'
       + '<div style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px">'
       + '<div style="display:flex;flex-direction:column;gap:6px;padding:4px 6px 0">'+X.entete+'</div>'+X.meteo
       + '<div style="padding:0 6px">'+X.infos+'</div>'+X.boutons+'</div>'
