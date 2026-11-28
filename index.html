@@ -277,7 +277,7 @@
       v:2,
       conf:{ voixUrl:'https://graphikup.github.io/VoiceApp/', ville:'Plouhinec', lat:47.698, lon:-3.251, theme:'givre', nuitMode:'soleil', nuitDe:'21:00', nuitA:'07:00', nuitManuel:false,
              anim:true, veilleuse:true, veilleMin:5, nonRepet:4,
-             meteo:'open-meteo', marees:'open-meteo', portLat:47.700, portLon:-3.360, relais:'', secret:'', agendaGoogle:true, partage:true, n8nUrl:'', n8nCle:'',
+             meteo:'open-meteo', marees:'open-meteo', portLat:47.700, portLon:-3.360, relais:'', secret:'', agendaGoogle:true, partage:true, n8nUrl:'https://n8n.iakup.fr', n8nCle:'',
              poubelles:[{nom:'Bac jaune', jour:1, freq:0}, {nom:'Ordures ménagères', jour:4, freq:0}] },
       events:[{t:'Marché',d:jPlus(1),h:'10:30'},{t:'Sport',d:jPlus(2),h:'17:30'},{t:'Rendez-vous client',d:jPlus(3),h:'09:00'},
               {t:'Réunion parents',d:jPlus(3),h:'18:00'},{t:'Match',d:jPlus(4),h:''},{t:'Dîner chez des amis',d:jPlus(6),h:'20:00'}],
@@ -881,7 +881,21 @@
   // =====================================================================
   //  Affichage et interactions
   // =====================================================================
-  function render(){
+  // Pendant une saisie (clavier ouvert), on ne redessine rien : le champ garderait sinon le clavier fermé.
+  function saisieEnCours(){
+    var a = document.activeElement;
+    return !!(a && screen.contains(a) && (a.tagName==='TEXTAREA' || (a.tagName==='INPUT' && !/^(checkbox|radio|button|submit|file|range|color)$/.test(a.type))));
+  }
+  document.addEventListener('focusout', function(){
+    setTimeout(function(){
+      if (saisieEnCours()) return;
+      if (st.fitAttente) { st.fitAttente = false; fit(); st.renduAttente = true; }
+      if (st.renduAttente) render();
+    }, 50);
+  });
+  function render(force){
+    if (!force && saisieEnCours()) { st.renduAttente = true; return; }
+    st.renduAttente = false;
     st.theme = D.conf.theme; st.nuit = estNuit();
     var sc = screen.querySelector('.scrollT'), top = sc ? sc.scrollTop : 0;
     var scs = screen.querySelectorAll('.scrollT'), tops = Array.prototype.map.call(scs, function(e){ return e.scrollTop; });
@@ -916,6 +930,7 @@
       ss.transform = 'scale('+sc+')'; ss.left = ((W - 1280*sc)/2)+'px'; ss.top = ((H - 800*sc)/2)+'px';
     }
   }
+  function rendre(force){ render(force); }
   function toast(txt){ st.toast = txt; clearTimeout(window.__tt); window.__tt = setTimeout(function(){ st.toast = null; render(); }, 1800); }
 
   // Toucher l'écran réveille la veilleuse ou les photos
@@ -988,11 +1003,13 @@
       default: return;
     }
     if (sv) modifie();
-    render();
+    render(true);
   });
 
   document.addEventListener('change', function(e){
     var el = e.target, d = el.dataset;
+    var texte = el.tagName==='INPUT' && !/^(checkbox|radio)$/.test(el.type);
+    var render = function(){ rendre(!texte); };
     if (d.conf) {
       var v = el.type==='checkbox' ? el.checked : (el.type==='number' || d.conf==='veilleMin') ? parseFloat(el.value) : el.value;
       D.conf[d.conf] = v; sauver();
@@ -1015,7 +1032,7 @@
     else if (f.dataset.form==='taches') { D.taches.push({t:v, p:st.newPrio, fait:false}); agirN8n({action:'ajouter', liste:'taches', t:v, p:st.newPrio}); }
     else if (f.dataset.form==='recette') D.recettes.push({n:v, ic:f.elements.ic.value});
     else if (f.dataset.form==='evt') D.events.push({t:v, d:f.elements.d.value || jPlus(0), h:f.elements.h.value || ''});
-    modifie(); render();
+    modifie(); render(true);
     var inp = screen.querySelector('form [name=v]'); if (inp) inp.focus();
   });
 
@@ -1044,7 +1061,10 @@
   setInterval(function(){ if (n8nOn()) lireN8n(); else tirer(); }, 60000);
   setInterval(chargerTout, 30*60000);
 
-  window.addEventListener('resize', function(){ var avant = st.portrait; fit(); if (avant !== st.portrait || st.portrait) render(); });
+  window.addEventListener('resize', function(){
+    if (saisieEnCours()) { st.fitAttente = true; return; }   // clavier ouvert : on attend la fin de la saisie
+    var avant = st.portrait; fit(); if (avant !== st.portrait || st.portrait) render();
+  });
   chargerTout(); fit(); render();
 })();
 </script>
