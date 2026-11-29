@@ -986,9 +986,62 @@
   }
   function veilleuse(){
     var n = now();
-    return '<div style="'+(st.portrait?'position:fixed;inset:0':'width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px')+';background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;opacity:.38">'
+    return '<div style="'+(st.portrait?'position:fixed;inset:0':'width:'+(st.cw||1280)+'px;height:'+(st.ch||800)+'px')+';background:transparent;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;opacity:.38">'
       + '<div style="font-size:22px;font-weight:600;color:#BFBFBF">'+cap(n.j)+'</div>'+horloge(n.h, st.portrait?140:230, 'nuit')+'</div>';
   }
+
+
+  // ---- Particules de la veilleuse : petites lueurs qui montent lentement, très douces pour la nuit
+  var particules = (function(){
+    var cv = null, ctx, P = [], raf = 0, prec = 0, W = 0, H = 0, actif = false;
+    var TEINTES = ['255,206,140', '255,226,186', '168,196,255', '205,222,255'];
+    function taille(){
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    function une(partout){
+      var r = 0.8 + Math.random()*2.4;
+      return { x: Math.random()*W, y: partout ? Math.random()*H : H + 12, r: r,
+        v: 5 + Math.random()*13, ox: 8 + Math.random()*22, fo: 0.08 + Math.random()*0.22, ph: Math.random()*6.28,
+        a: 0.18 + Math.random()*0.34, sc: 0.4 + Math.random()*1.1, c: TEINTES[Math.floor(Math.random()*TEINTES.length)], x0: 0 };
+    }
+    function semer(){
+      var n = Math.round(Math.min(70, Math.max(28, W*H/24000)));
+      P = []; for (var i = 0; i < n; i++) { var q = une(true); q.x0 = q.x; P.push(q); }
+    }
+    function image(t){
+      raf = requestAnimationFrame(image);
+      if (t - prec < 33) return;                       // 30 images par seconde suffisent, la tablette chauffe moins
+      var dt = prec ? Math.min(0.1, (t - prec)/1000) : 0.033; prec = t;
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      var s = t/1000;
+      for (var i = 0; i < P.length; i++) {
+        var q = P[i];
+        q.y -= q.v*dt;
+        if (q.y < -14) { P[i] = q = une(false); q.x0 = q.x; }
+        var x = q.x0 + Math.sin(s*q.fo + q.ph)*q.ox;
+        var al = q.a*(0.55 + 0.45*Math.sin(s*q.sc + q.ph));
+        var g = ctx.createRadialGradient(x, q.y, 0, x, q.y, q.r*5);
+        g.addColorStop(0, 'rgba('+q.c+','+al+')'); g.addColorStop(0.25, 'rgba('+q.c+','+(al*0.45)+')'); g.addColorStop(1, 'rgba('+q.c+',0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, q.y, q.r*5, 0, 6.2832); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    function marche(on){
+      if (on === actif) return; actif = on;
+      if (!cv) {
+        cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
+        cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:0;pointer-events:none;display:none';
+        document.body.insertBefore(cv, document.body.firstChild); ctx = cv.getContext('2d');
+        window.addEventListener('resize', function(){ if (actif) { taille(); semer(); } });
+      }
+      if (on) { taille(); semer(); prec = 0; cv.style.display = 'block'; raf = requestAnimationFrame(image); }
+      else { cancelAnimationFrame(raf); raf = 0; cv.style.display = 'none'; }
+    }
+    return { marche: marche };
+  })();
 
   // =====================================================================
   //  Affichage et interactions
@@ -1015,6 +1068,7 @@
     screen.innerHTML = st.view==='V' ? veille() : st.view==='N' ? veilleuse() : dashboard();
     screen.querySelectorAll('.scrollT').forEach(function(e,i){ if (tops[i]!=null) e.scrollTop = tops[i]; });
     dlg = screen.querySelector('[role=dialog]'); if (dlg) dlg.scrollTop = dtop;
+    particules.marche(st.view==='N');
     document.body.style.background = st.view!=='D' ? '#000' : (theme().lb || (st.nuit ? '#000' : '#C9CFD6'));
     ajusterHorloge();
   }
