@@ -386,8 +386,12 @@
       } else if (st.Wetat !== 'ok') chargerMeteo();      // pas encore en mémoire dans n8n : Open-Meteo en direct
       var mr = j.marees;
       if (mr && mr.points && mr.points.length > 2) {
-        var now = Date.now(), ph = mr.points.filter(function(p){ return p.haut && p.t > now - 6.5*3600e3 && p.coef; })[0];
-        st.M = {coef: ph ? ph.coef : '—', points: mr.points}; st.mEtat = 'ok';
+        // Recalage sur les horaires officiels du SHOM au port d'Étel (29/11/2026) :
+        // WorldTides annonce la marée environ 53 min trop tôt, et le coefficient estimé depuis Brest est un peu trop fort.
+        var DECALAGE = 53*60e3, FACTEUR = 0.95;
+        var pts = mr.points.map(function(p){ return {t:p.t + DECALAGE, h:p.h, haut:p.haut, coef:p.coef ? Math.round(p.coef*FACTEUR) : p.coef}; });
+        var now = Date.now(), ph = pts.filter(function(p){ return p.haut && p.t > now - 6.5*3600e3 && p.coef; })[0];
+        st.M = {coef: ph ? ph.coef : '—', points: pts}; st.mEtat = 'ok';
       } else if (st.mEtat !== 'ok') chargerMarees();
       st.ICS = (j.agenda||[]).map(function(e){ return {t:e.t, d:e.d, h:e.h, ext:true}; }); st.icsEtat = 'ok';
       if (st.sheet !== 'recettes' && st.sheet !== 'reglages') recevoirPartage(j.partage);
